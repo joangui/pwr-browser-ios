@@ -67,33 +67,48 @@
 
   function unlockInPlace() {
     const r = { overlay: 0, inline: 0, revealed: 0 };
-    // a) paywall boxes / modals (only short ones – never the article itself).
-    //    Inline boxes usually mean "the text stops here"; fixed overlays usually sit on top of the full text.
+    const article = mainArticle();
+    const holdsArticle = el => !!article && (el === article || el.contains(article));
+    // The pop-up that holds a paywall box: nearest fixed/sticky ancestor, or a modal/dialog container.
+    const overlayRoot = el => {
+      for (let n = el; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+        const pos = getComputedStyle(n).position;
+        if (pos === 'fixed' || pos === 'sticky' || safeMatches(n, '.modal, [role="dialog"], [aria-modal="true"], dialog')) return n;
+      }
+      return null;
+    };
+    // a) paywall boxes. Pop-ups go whole (they sit on top of the text); in-page boxes mean "the text stops here".
     document.querySelectorAll(WALL_SELECTORS).forEach(el => {
-      if (el === document.body || NEGATIVE.test(tagOf(el)) || !el.isConnected) return;
+      if (!el.isConnected || el === document.body || NEGATIVE.test(tagOf(el)) || holdsArticle(el)) return;
+      const root = overlayRoot(el);
+      if (root && !holdsArticle(root)) {
+        if (isVisible(root)) r.overlay++;
+        root.remove();
+        return;
+      }
       if (textLen(el.innerText) > 1500 && el.querySelectorAll('p').length > 3) return;
-      const pos = getComputedStyle(el).position;
-      if (isVisible(el)) (pos === 'fixed' || pos === 'sticky' || pos === 'absolute') ? r.overlay++ : r.inline++;
+      if (isVisible(el)) r.inline++;
       el.remove();
     });
-    // b) full-screen fixed overlays/backdrops with a high z-index
+    // b) large fixed overlays / backdrops with a high z-index that don't hold the article
     const vw = innerWidth, vh = innerHeight;
     document.querySelectorAll('body *').forEach(el => {
+      if (!el.isConnected || holdsArticle(el)) return;
       const cs = getComputedStyle(el);
       if (cs.position !== 'fixed' && cs.position !== 'sticky') return;
       const box = el.getBoundingClientRect();
       const z = parseInt(cs.zIndex, 10) || 0;
-      if (box.width * box.height > vw * vh * 0.45 && z >= 10 && el.querySelectorAll('p').length < 4) { el.remove(); r.overlay++; }
+      if (box.width * box.height > vw * vh * 0.30 && z >= 10) { el.remove(); r.overlay++; }
     });
+    document.querySelectorAll('.modal-backdrop, .tp-backdrop, [class*="paywall-backdrop" i]').forEach(el => el.remove());
     // c) scroll locks, blur, faded/truncated article boxes, hidden paragraphs
     for (const el of [document.documentElement, document.body]) {
       el.style.setProperty('overflow', 'auto', 'important');
       el.style.setProperty('position', 'static', 'important');
       el.style.setProperty('height', 'auto', 'important');
-      el.classList.forEach(c => { if (/(no-?scroll|modal-open|locked|paywall|overflow-hidden)/i.test(c)) el.classList.remove(c); });
+      [...el.classList].forEach(c => { if (/(no-?scroll|modal-open|ev-modals|locked|paywall|overflow-hidden)/i.test(c)) el.classList.remove(c); });
     }
-    const article = document.querySelector('article, [itemprop="articleBody"], [class*="article-body" i], [class*="article__body" i], main') || document.body;
-    article.querySelectorAll('*').forEach(el => {
+    (article || document.body).querySelectorAll('*').forEach(el => {
       const cs = getComputedStyle(el);
       if (cs.filter && cs.filter.includes('blur')) { el.style.setProperty('filter', 'none', 'important'); r.overlay++; }
       if (cs.userSelect === 'none') el.style.setProperty('user-select', 'text', 'important');
@@ -106,6 +121,27 @@
       }
     });
     return r;
+  }
+
+  function mainArticle() {
+    return document.querySelector('[itemprop="articleBody"], article, [class*="article-body" i], [class*="article__body" i], main');
+  }
+
+  // Length of the full text according to the page's own JSON-LD (articleBody), if it says.
+  function declaredArticleLength(doc = document) {
+    let best = 0;
+    doc.querySelectorAll('script[type="application/ld+json"]').forEach(s => {
+      try {
+        const walk = o => {
+          if (!o || typeof o !== 'object') return;
+          if (Array.isArray(o)) return o.forEach(walk);
+          if (typeof o.articleBody === 'string') best = Math.max(best, textLen(o.articleBody));
+          Object.values(o).forEach(v => { if (v && typeof v === 'object') walk(v); });
+        };
+        walk(JSON.parse(s.textContent));
+      } catch { /* ignore */ }
+    });
+    return best;
   }
 
   function visibleArticleLength() {
@@ -377,10 +413,13 @@
         await send({ type: 'UNLOCK_RESULT', ok: true, how: best.source, afterCleanReload });
         return { ok: true, how: best.source };
       }
-      // In-place counts only if hidden text was revealed, or a pure overlay sat on top of a full-length article.
+      // In-place counts if hidden text was revealed, a pure overlay sat on top of a full-length article,
+      // or the page itself says how long the article is and all of it is now visible.
+      const declared = declaredArticleLength();
       const revealedText = visible >= MIN_CHARS && visible > before * 1.3;
       const overlayOnly = inPlace.overlay > 0 && inPlace.inline === 0 && visible >= 2000;
-      if (revealedText || overlayOnly) {
+      const complete = declared >= 300 && visible >= declared * 0.85 && (inPlace.overlay > 0 || inPlace.revealed > 0);
+      if (revealedText || overlayOnly || complete) {
         toast('Paywall overlay removed ✓', { actions: [{ label: 'Reader view', primary: true, onClick: () => { hideToast(); unlock({ forceReader: true }); } }] });
         await send({ type: 'UNLOCK_RESULT', ok: true, how: 'in-place', afterCleanReload });
         return { ok: true, how: 'in-place' };
