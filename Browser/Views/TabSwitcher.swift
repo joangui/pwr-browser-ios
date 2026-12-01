@@ -110,6 +110,12 @@ struct TabCard: View {
                     if let img = tab.thumbnail, !tab.showsStartPage {
                         Image(uiImage: img).resizable().scaledToFill()
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    } else if !tab.showsStartPage, tab.url != nil {
+                        VStack(spacing: 10) {
+                            Favicon(url: tab.url, size: 52)
+                            Text(URLInput.display(tab.url)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        .padding(.horizontal, 8)
                     } else {
                         Image(systemName: tab.isPrivate ? "hand.raised" : "lock.open")
                             .font(.system(size: 30)).foregroundStyle(.quaternary)

@@ -243,7 +243,7 @@
   }
 
   // ------------------------------------------------------------------ reader view
-  let readerHost = null, savedOverflow = '';
+  let readerHost = null, savedOverflow = '', addedViewport = null;
   function openReader(c) {
     closeReader();
     const url = location.href;
@@ -285,6 +285,13 @@
     root.getElementById('bigger').onclick = () => { size = Math.min(28, size + 1); wrap.style.fontSize = size + 'px'; };
     root.getElementById('close').onclick = closeReader;
     root.getElementById('save').onclick = () => saveSnapshot(root, c);
+    // Pages without a mobile viewport render at 980px wide on phones; give the reader a proper one.
+    if (!document.querySelector('meta[name="viewport"]')) {
+      addedViewport = document.createElement('meta');
+      addedViewport.name = 'viewport';
+      addedViewport.content = 'width=device-width, initial-scale=1';
+      document.head.appendChild(addedViewport);
+    }
     savedOverflow = document.documentElement.style.overflow;
     document.documentElement.style.setProperty('overflow', 'hidden', 'important');
     document.documentElement.appendChild(readerHost);
@@ -293,6 +300,7 @@
   function closeReader() {
     if (!readerHost) return;
     readerHost.remove(); readerHost = null;
+    if (addedViewport) { addedViewport.remove(); addedViewport = null; }
     document.documentElement.style.overflow = savedOverflow;
   }
 
