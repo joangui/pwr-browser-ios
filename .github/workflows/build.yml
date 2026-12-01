@@ -1,0 +1,94 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools
+        run: |
+          brew install xcodegen
+          xcodebuild -version
+          mkdir -p ci-output
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Pick a simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devs = json.load(sys.stdin)["devices"]
+          cands = []
+          for rt, ds in devs.items():
+              if "iOS" not in rt: continue
+              ver = tuple(int(x) for x in rt.split("iOS-")[-1].split("-") if x.isdigit())
+              for d in ds:
+                  if d["name"].startswith("iPhone"):
+                      cands.append((ver, d["name"] == "iPhone 16 Pro", d["udid"], d["name"]))
+          cands.sort()
+          print(cands[-1][2] if cands else "")
+          ')
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl list devices | grep "$UDID"
+
+      - name: Unit tests
+        run: |
+          set -o pipefail
+          xcodebuild test -project Obert.xcodeproj -scheme Obert \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build/test \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee ci-output/test.log | grep -E "error:|warning: .*(Sendable|isolated)|Test Case|Executed|BUILD|TEST" || true
+          grep -q "TEST SUCCEEDED" ci-output/test.log
+
+      - name: Build unsigned IPA (for Sideloadly / AltStore)
+        run: |
+          set -o pipefail
+          xcodebuild build -project Obert.xcodeproj -scheme Obert -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/device \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" 2>&1 | tee ci-output/device-build.log | grep -E "error:|BUILD" || true
+          grep -q "BUILD SUCCEEDED" ci-output/device-build.log
+          mkdir -p Payload
+          cp -R build/device/Build/Products/Release-iphoneos/Obert.app Payload/
+          zip -qry Obert.ipa Payload
+          ls -lh Obert.ipa
+
+      - name: Simulator screenshots
+        run: |
+          chmod +x Tools/screenshots.sh
+          Tools/screenshots.sh "${{ steps.sim.outputs.udid }}" 2>&1 | tee ci-output/screenshots.log
+          cp -R screenshots ci-output/ || true
+
+      - name: Publish IPA as release "latest"
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag 2>/dev/null || true
+          gh release create latest Obert.ipa --title "Obert (latest build)" \
+            --notes "Unsigned build of ${GITHUB_SHA::7}. Install with Sideloadly or AltStore — see INSTALL.md." --latest
+
+      - name: Save logs and screenshots to the ci-output branch
+        if: always()
+        run: |
+          cd ci-output
+          git init -q
+          git checkout -q -b ci-output
+          git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
+          echo "run ${GITHUB_RUN_ID} — ${GITHUB_SHA}" > RUN.txt
+          git add -A && git commit -qm "CI output for ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" ci-output

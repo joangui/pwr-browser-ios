@@ -1,0 +1,173 @@
+import SwiftUI
+import WebKit
+import UniformTypeIdentifiers
+
+struct SettingsView: View {
+    @EnvironmentObject var settings: AppSettings
+    @EnvironmentObject var bookmarks: BookmarkStore
+    @EnvironmentObject var history: HistoryStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var importing = false
+    @State private var message: String?
+    @State private var confirmClear = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Search") {
+                    Picker("Search Engine", selection: $settings.searchEngine) {
+                        ForEach(SearchEngine.allCases) { Text($0.name).tag($0) }
+                    }
+                    Toggle("Search Suggestions", isOn: $settings.searchSuggestions)
+                }
+
+                Section {
+                    Picker("When a Paywall Is Found", selection: $settings.paywallMode) {
+                        ForEach(PaywallMode.allCases) { Text($0.label).tag($0) }
+                    }
+                    Stepper("Countdown: \(settings.countdown) s", value: $settings.countdown, in: 0...10)
+                        .disabled(settings.paywallMode != .auto)
+                    Toggle("Fresh Copy Without Cookies", isOn: $settings.cleanFetch)
+                    Toggle("Reload With Paywall Scripts Blocked", isOn: $settings.cleanReload)
+                    NavigationLink("Never Unlock On (\(settings.excludedSites.count))") { ExcludedSitesView() }
+                } header: {
+                    Text("Paywall Reader")
+                } footer: {
+                    Text("Works on your iPhone only, with no outside service. It removes overlays, reads the full text the site already sends, fetches a fresh copy without cookies, and as a last resort reloads with paywall scripts blocked. Hard paywalls that never send the text can’t be unlocked.")
+                }
+
+                Section {
+                    Toggle("Block Ads and Trackers", isOn: $settings.blockAds)
+                    Toggle("Reopen Tabs at Launch", isOn: $settings.restoreTabs)
+                    Button("Clear History and Website Data…", role: .destructive) { confirmClear = true }
+                } header: {
+                    Text("Privacy")
+                }
+
+                Section {
+                    Button { importing = true } label: { Label("Import Bookmarks from Chrome", systemImage: "square.and.arrow.down") }
+                    Button { exportBookmarks() } label: { Label("Export Bookmarks for Chrome", systemImage: "square.and.arrow.up") }
+                    NavigationLink { ChromePasswordsHelp() } label: { Label("Use Chrome Passwords", systemImage: "key") }
+                } header: {
+                    Text("Chrome")
+                } footer: {
+                    Text("On your computer, open Chrome › Bookmarks › Bookmark manager › ⋮ › Export bookmarks, then send the .html file to your iPhone (AirDrop, Drive, Files…) and import it here. Exporting creates a file that Chrome can import the same way.")
+                }
+
+                Section("About") {
+                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")
+                    LabeledContent("Engine", value: "WebKit")
+                }
+            }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .fileImporter(isPresented: $importing, allowedContentTypes: [.html, .plainText, .data]) { result in
+                importChrome(result)
+            }
+            .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+                Button("OK", role: .cancel) {}
+            }
+            .confirmationDialog("Clear history, cookies and cached data? You’ll be signed out of websites.",
+                                isPresented: $confirmClear, titleVisibility: .visible) {
+                Button("Clear History and Data", role: .destructive) { clearData() }
+            }
+        }
+    }
+
+    private func importChrome(_ result: Result<URL, Error>) {
+        guard case .success(let url) = result else { return }
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url),
+              let html = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else {
+            message = "Couldn’t read that file."; return
+        }
+        let df = DateFormatter(); df.dateStyle = .medium
+        let folder = NetscapeBookmarks.parse(html, folderTitle: "Imported from Chrome (\(df.string(from: Date())))")
+        let count = folder.allLinks.count
+        guard count > 0 else { message = "No bookmarks found. Make sure it’s the .html file from Chrome’s “Export bookmarks”."; return }
+        bookmarks.importFolder(folder)
+        Haptics.success()
+        message = "Imported \(count) bookmarks."
+    }
+
+    private func exportBookmarks() {
+        let html = NetscapeBookmarks.export(bookmarks.root)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("Obert bookmarks.html")
+        do {
+            try html.write(to: url, atomically: true, encoding: .utf8)
+            ShareSheet.present([url])
+        } catch {
+            message = "Export failed: \(error.localizedDescription)"
+        }
+    }
+
+    private func clearData() {
+        history.clear()
+        WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) {}
+        URLCache.shared.removeAllCachedResponses()
+        Haptics.success()
+        message = "History and website data cleared."
+    }
+}
+
+struct ExcludedSitesView: View {
+    @EnvironmentObject var settings: AppSettings
+    @State private var newSite = ""
+
+    var body: some View {
+        List {
+            Section {
+                HStack {
+                    TextField("example.com", text: $newSite)
+                        .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .onSubmit(add)
+                    Button("Add", action: add).disabled(newSite.isEmpty)
+                }
+            } footer: {
+                Text("Sites you subscribe to. The paywall reader never acts on them.")
+            }
+            Section {
+                ForEach(settings.excludedSites, id: \.self) { Text($0) }
+                    .onDelete { settings.excludedSites.remove(atOffsets: $0) }
+            }
+        }
+        .navigationTitle("Never Unlock On")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func add() {
+        var s = newSite.lowercased().trimmingCharacters(in: .whitespaces)
+        s = s.replacingOccurrences(of: "https://", with: "").replacingOccurrences(of: "http://", with: "")
+        if let slash = s.firstIndex(of: "/") { s = String(s[..<slash]) }
+        if s.hasPrefix("www.") { s.removeFirst(4) }
+        if !s.isEmpty && !settings.excludedSites.contains(s) { settings.excludedSites.append(s) }
+        newSite = ""
+    }
+}
+
+struct ChromePasswordsHelp: View {
+    var body: some View {
+        List {
+            Section {
+                Text("Obert fills in passwords saved in your Google account through iOS AutoFill, the same way Safari does.")
+            }
+            Section("Set it up once") {
+                Label("Install Google Chrome from the App Store and sign in with your Google account.", systemImage: "1.circle")
+                Label("Open the iPhone Settings app › General › AutoFill & Passwords.", systemImage: "2.circle")
+                Label("Under “AutoFill From”, turn on Chrome.", systemImage: "3.circle")
+                Label("In Obert, tap a username or password field and choose “Passwords” or the key icon above the keyboard.", systemImage: "4.circle")
+            }
+            Section {
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                }
+            } footer: {
+                Text("Sign in to Google sites (Gmail, Drive…) normally inside Obert. Chrome’s bookmarks and history sync service is reserved for Google’s own apps, so use Import/Export for bookmarks.")
+            }
+        }
+        .navigationTitle("Chrome Passwords")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}

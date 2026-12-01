@@ -1,0 +1,203 @@
+import SwiftUI
+
+struct BottomBar: View {
+    @ObservedObject var tab: BrowserTab
+    @Binding var editing: Bool
+    @Binding var showTabs: Bool
+    @Binding var sheet: BrowserSheet?
+    @EnvironmentObject var tabs: TabManager
+    @EnvironmentObject var bookmarks: BookmarkStore
+    @EnvironmentObject var settings: AppSettings
+
+    var body: some View {
+        VStack(spacing: 6) {
+            AddressPill(tab: tab, editing: $editing)
+                .padding(.horizontal, 12)
+                .padding(.top, 8)
+            HStack {
+                barButton("chevron.backward", enabled: tab.canGoBack) { tab.goBack() }
+                Spacer()
+                barButton("chevron.forward", enabled: tab.canGoForward) { tab.goForward() }
+                Spacer()
+                shareButton
+                Spacer()
+                barButton("book", enabled: true) { sheet = .bookmarks }
+                    .contextMenu {
+                        Button { sheet = .addBookmark } label: { Label("Add Bookmark", systemImage: "plus") }
+                        Button { sheet = .history } label: { Label("History", systemImage: "clock") }
+                        Button { sheet = .downloads } label: { Label("Downloads", systemImage: "arrow.down.circle") }
+                    }
+                Spacer()
+                tabsButton
+            }
+            .padding(.horizontal, 22)
+            .padding(.bottom, 2)
+        }
+        .background(alignment: .top) {
+            Rectangle().fill(.bar).ignoresSafeArea(edges: .bottom)
+                .overlay(alignment: .top) { Divider() }
+        }
+        .tint(tab.isPrivate ? .purple : .accentColor)
+    }
+
+    private func barButton(_ icon: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: { Haptics.tap(); action() }) {
+            Image(systemName: icon).font(.system(size: 20, weight: .regular)).frame(width: 44, height: 40)
+        }
+        .disabled(!enabled)
+    }
+
+    private var shareButton: some View {
+        Menu {
+            if let url = tab.url, !tab.showsStartPage {
+                Button { ShareSheet.present([url]) } label: { Label("Share…", systemImage: "square.and.arrow.up") }
+                Button { UIPasteboard.general.url = url } label: { Label("Copy Link", systemImage: "doc.on.doc") }
+                Button { sheet = .addBookmark } label: { Label("Add Bookmark", systemImage: "book") }
+                if bookmarks.isBookmarked(url) {
+                    Button(role: .destructive) { bookmarks.removeLinks(matching: url) } label: { Label("Remove Bookmark", systemImage: "bookmark.slash") }
+                }
+                Divider()
+            }
+            Button { tabs.openTab() } label: { Label("New Tab", systemImage: "plus.square.on.square") }
+            Button { tabs.openTab(isPrivate: true) } label: { Label("New Private Tab", systemImage: "hand.raised") }
+            Divider()
+            Button { sheet = .history } label: { Label("History", systemImage: "clock") }
+            Button { sheet = .downloads } label: { Label("Downloads", systemImage: "arrow.down.circle") }
+            Button { sheet = .settings } label: { Label("Settings", systemImage: "gearshape") }
+        } label: {
+            Image(systemName: "square.and.arrow.up").font(.system(size: 20)).frame(width: 44, height: 40)
+        }
+    }
+
+    private var tabsButton: some View {
+        Button {
+            Haptics.tap()
+            tab.captureThumbnail { showTabs = true }
+        } label: {
+            ZStack {
+                RoundedRectangle(cornerRadius: 5).stroke(lineWidth: 1.6).frame(width: 22, height: 22)
+                Text("\(tab.isPrivate ? tabs.privateTabs.count : tabs.tabs.count)")
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+            }
+            .frame(width: 44, height: 40)
+        }
+        .contextMenu {
+            Button { tabs.openTab() } label: { Label("New Tab", systemImage: "plus") }
+            Button { tabs.openTab(isPrivate: true) } label: { Label("New Private Tab", systemImage: "hand.raised") }
+            Button(role: .destructive) { tabs.close(tab) } label: { Label("Close This Tab", systemImage: "xmark") }
+        }
+    }
+}
+
+struct AddressPill: View {
+    @ObservedObject var tab: BrowserTab
+    @Binding var editing: Bool
+    @EnvironmentObject var settings: AppSettings
+
+    var body: some View {
+        HStack(spacing: 4) {
+            pageMenu
+            Button { editing = true } label: {
+                HStack(spacing: 5) {
+                    if tab.showsStartPage || tab.url == nil {
+                        Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                        Text("Search or enter website").foregroundStyle(.secondary)
+                    } else {
+                        if tab.url?.scheme == "https" {
+                            Image(systemName: "lock.fill").font(.caption).foregroundStyle(.secondary)
+                        } else if tab.url?.scheme == "http" {
+                            Image(systemName: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(.orange)
+                        }
+                        Text(URLInput.display(tab.url)).foregroundStyle(.primary)
+                    }
+                }
+                .font(.system(size: 16))
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            paywallIndicator
+            if !tab.showsStartPage {
+                Button { tab.isLoading ? tab.stop() : tab.reload() } label: {
+                    Image(systemName: tab.isLoading ? "xmark" : "arrow.clockwise")
+                        .font(.system(size: 15, weight: .medium)).frame(width: 34, height: 34)
+                }
+                .foregroundStyle(.primary)
+            }
+        }
+        .padding(.horizontal, 6)
+        .frame(height: 46)
+        .background {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(tab.isPrivate ? Color.purple.opacity(0.18) : Color(.secondarySystemBackground))
+        }
+        .overlay(alignment: .bottom) {
+            if tab.isLoading && tab.progress < 1 {
+                GeometryReader { g in
+                    Capsule().fill(Color.accentColor)
+                        .frame(width: max(8, g.size.width * tab.progress), height: 2.5)
+                        .animation(.linear(duration: 0.2), value: tab.progress)
+                }
+                .frame(height: 2.5)
+                .padding(.horizontal, 10)
+            }
+        }
+    }
+
+    private var pageMenu: some View {
+        Menu {
+            Section {
+                Button { tab.readerView() } label: { Label("Reader View", systemImage: "doc.plaintext") }
+                Button { tab.unlockPaywall() } label: { Label("Unlock Paywall", systemImage: "lock.open") }
+                Button { tab.showFindInPage() } label: { Label("Find on Page", systemImage: "doc.text.magnifyingglass") }
+                Button { tab.translate() } label: { Label("Translate Page", systemImage: "character.bubble") }
+            }
+            Section {
+                Button { tab.toggleDesktopMode() } label: {
+                    Label(tab.desktopMode ? "Request Mobile Website" : "Request Desktop Website",
+                          systemImage: tab.desktopMode ? "iphone" : "desktopcomputer")
+                }
+                ControlGroup {
+                    Button { tab.zoom(by: -0.1) } label: { Label("Smaller", systemImage: "textformat.size.smaller") }
+                    Button { tab.resetZoom() } label: { Text("100%") }
+                    Button { tab.zoom(by: 0.1) } label: { Label("Larger", systemImage: "textformat.size.larger") }
+                }
+            }
+            Section {
+                Button { settings.toggleExcluded(tab.url) } label: {
+                    Label(settings.isExcluded(tab.url) ? "Allow Paywall Unlock on This Site" : "Never Unlock on This Site",
+                          systemImage: "nosign")
+                }
+            }
+        } label: {
+            Image(systemName: "textformat.size").font(.system(size: 15, weight: .medium))
+                .frame(width: 34, height: 34).foregroundStyle(.primary)
+        }
+        .disabled(tab.showsStartPage)
+    }
+
+    @ViewBuilder private var paywallIndicator: some View {
+        switch tab.paywall {
+        case .none:
+            EmptyView()
+        case .detected:
+            Button { tab.unlockPaywall() } label: {
+                Image(systemName: "lock.open.fill").foregroundStyle(.orange).frame(width: 30, height: 34)
+            }
+            .accessibilityLabel("Unlock paywall")
+        case .working:
+            ProgressView().controlSize(.small).frame(width: 30, height: 34)
+        case .unlocked:
+            Button { tab.readerView() } label: {
+                Image(systemName: "checkmark.shield.fill").foregroundStyle(.green).frame(width: 30, height: 34)
+            }
+            .accessibilityLabel("Paywall unlocked — open reader view")
+        case .failed:
+            Button { tab.readerView() } label: {
+                Image(systemName: "lock.slash").foregroundStyle(.secondary).frame(width: 30, height: 34)
+            }
+            .accessibilityLabel("Could not unlock")
+        }
+    }
+}

@@ -1,0 +1,396 @@
+// Paywall Reader — local unlock strategies + reader view.
+// Recreates, inside your own browser, the parts of what archive.is does:
+//   1. take the page's own HTML and drop the overlay / un-hide the hidden text
+//   2. read the full text from the structured data the page ships (JSON-LD, Next.js, Arc/Fusion…)
+//   3. re-fetch the page in a fresh, cookie-less session (resets metered counters)
+//   4. reload with paywall scripts blocked and cookies stripped
+//   5. show the result as a clean, script-free "snapshot" you can save as a standalone .html
+(() => {
+  if (globalThis.PWR) return;
+
+  const MIN_CHARS = 800;
+
+  const WALL_SELECTORS = [
+    '#paywall', '.paywall', '[class*="paywall" i]', '[id*="paywall" i]', '[data-testid*="paywall" i]',
+    '[class*="regwall" i]', '[id*="regwall" i]', '[class*="registration-wall" i]',
+    '[class*="subscription-wall" i]', '[class*="subscriber-wall" i]', '[class*="premium-wall" i]',
+    '[class*="metered-wall" i]', '[class*="piano-offer" i]', '.tp-modal', '.tp-backdrop', '.tp-container-inner',
+    '#poool-widget', '[id^="poool" i]', '[class*="zephr" i]', '[id*="zephr" i]',
+    '.lp-paywall', '[class*="laterpay" i]', '#gateway-content', '[class*="ev-paywall" i]',
+    '[class*="article-locked" i]', '[class*="content-locked" i]', '[class*="locked-content" i]',
+    '[class*="premium-content-overlay" i]', '[class*="subscribe-overlay" i]', '[class*="truncated-content" i]'
+  ].join(',');
+  const NEGATIVE = /(no-?paywall|paywall-?free|without-?paywall|paywall-?off|unlocked|is-free|free-content)/i;
+
+  const send = msg => chrome.runtime.sendMessage(msg).catch(() => null);
+  const textLen = s => (s || '').replace(/\s+/g, ' ').trim().length;
+  const safeMatches = (el, sel) => { try { return el.matches(sel); } catch { return false; } };
+  const tagOf = el => `${el.id || ''} ${typeof el.className === 'string' ? el.className : ''}`;
+
+  // ------------------------------------------------------------------ UI helpers
+  let toastHost = null;
+  function toast(text, { sticky = false, actions = [] } = {}) {
+    if (!toastHost) {
+      toastHost = document.createElement('div');
+      toastHost.style.cssText = 'all:initial;position:fixed;z-index:2147483647;right:16px;bottom:16px;';
+      toastHost.attachShadow({ mode: 'open' }).innerHTML = `
+        <style>.t{font:13px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#1f2a44;color:#fff;border-radius:10px;
+          padding:11px 14px;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:400px;display:flex;gap:10px;align-items:center}
+          .m{flex:1} button{font:inherit;border:0;border-radius:6px;padding:6px 10px;cursor:pointer}
+          .go{background:#ff922b;color:#1f2a44;font-weight:600} .x{background:transparent;color:#adb5bd}</style>
+        <div class="t"><span class="m"></span><span class="a"></span></div>`;
+      document.documentElement.appendChild(toastHost);
+    }
+    const root = toastHost.shadowRoot;
+    root.querySelector('.m').textContent = text;
+    const a = root.querySelector('.a'); a.textContent = '';
+    for (const act of actions) {
+      const b = document.createElement('button');
+      b.className = act.primary ? 'go' : 'x';
+      b.textContent = act.label;
+      b.onclick = act.onClick;
+      a.appendChild(b);
+    }
+    clearTimeout(toastHost._t);
+    if (!sticky) toastHost._t = setTimeout(hideToast, 6000);
+    return root;
+  }
+  function hideToast() { if (toastHost) { toastHost.remove(); toastHost = null; } }
+
+  // ------------------------------------------------------------------ 1. in-place unlock
+  function isVisible(el) {
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.05) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  }
+
+  function unlockInPlace() {
+    const r = { overlay: 0, inline: 0, revealed: 0 };
+    // a) paywall boxes / modals (only short ones – never the article itself).
+    //    Inline boxes usually mean "the text stops here"; fixed overlays usually sit on top of the full text.
+    document.querySelectorAll(WALL_SELECTORS).forEach(el => {
+      if (el === document.body || NEGATIVE.test(tagOf(el)) || !el.isConnected) return;
+      if (textLen(el.innerText) > 1500 && el.querySelectorAll('p').length > 3) return;
+      const pos = getComputedStyle(el).position;
+      if (isVisible(el)) (pos === 'fixed' || pos === 'sticky' || pos === 'absolute') ? r.overlay++ : r.inline++;
+      el.remove();
+    });
+    // b) full-screen fixed overlays/backdrops with a high z-index
+    const vw = innerWidth, vh = innerHeight;
+    document.querySelectorAll('body *').forEach(el => {
+      const cs = getComputedStyle(el);
+      if (cs.position !== 'fixed' && cs.position !== 'sticky') return;
+      const box = el.getBoundingClientRect();
+      const z = parseInt(cs.zIndex, 10) || 0;
+      if (box.width * box.height > vw * vh * 0.45 && z >= 10 && el.querySelectorAll('p').length < 4) { el.remove(); r.overlay++; }
+    });
+    // c) scroll locks, blur, faded/truncated article boxes, hidden paragraphs
+    for (const el of [document.documentElement, document.body]) {
+      el.style.setProperty('overflow', 'auto', 'important');
+      el.style.setProperty('position', 'static', 'important');
+      el.style.setProperty('height', 'auto', 'important');
+      el.classList.forEach(c => { if (/(no-?scroll|modal-open|locked|paywall|overflow-hidden)/i.test(c)) el.classList.remove(c); });
+    }
+    const article = document.querySelector('article, [itemprop="articleBody"], [class*="article-body" i], [class*="article__body" i], main') || document.body;
+    article.querySelectorAll('*').forEach(el => {
+      const cs = getComputedStyle(el);
+      if (cs.filter && cs.filter.includes('blur')) { el.style.setProperty('filter', 'none', 'important'); r.overlay++; }
+      if (cs.userSelect === 'none') el.style.setProperty('user-select', 'text', 'important');
+      if (cs.maxHeight !== 'none' && cs.overflow === 'hidden' && el.querySelectorAll('p').length > 1) {
+        el.style.setProperty('max-height', 'none', 'important'); el.style.setProperty('overflow', 'visible', 'important'); r.revealed++;
+      }
+      if (cs.webkitMaskImage && cs.webkitMaskImage !== 'none') el.style.setProperty('-webkit-mask-image', 'none', 'important');
+      if ((el.tagName === 'P' || el.querySelector?.(':scope > p')) && cs.display === 'none' && textLen(el.textContent) > 60) {
+        el.style.setProperty('display', 'block', 'important'); r.revealed++;
+      }
+    });
+    return r;
+  }
+
+  function visibleArticleLength() {
+    const root = document.querySelector('article, [itemprop="articleBody"], main') || document.body;
+    let n = 0;
+    root.querySelectorAll('p').forEach(p => { if (isVisible(p)) n += textLen(p.innerText); });
+    return n;
+  }
+
+  // ------------------------------------------------------------------ 2. extraction
+  function prepDoc(doc, baseUrl) {
+    if (!doc.head.querySelector('base')) { const b = doc.createElement('base'); b.href = baseUrl; doc.head.prepend(b); }
+    // drop short paywall boxes
+    doc.querySelectorAll(WALL_SELECTORS).forEach(el => {
+      if (NEGATIVE.test(tagOf(el))) return;
+      if (textLen(el.textContent) < 1500) el.remove();
+    });
+    // un-hide hidden blocks that contain real paragraphs
+    doc.querySelectorAll('[hidden], [aria-hidden="true"], [style*="none" i], [style*="hidden" i]').forEach(el => {
+      if (textLen(el.textContent) < 120 || !el.querySelector('p') && el.tagName !== 'P') return;
+      el.removeAttribute('hidden'); el.removeAttribute('aria-hidden');
+      if (el.style) { el.style.removeProperty('display'); el.style.removeProperty('visibility'); }
+    });
+    // lazy images
+    doc.querySelectorAll('img').forEach(img => {
+      const lazy = img.getAttribute('data-src') || img.getAttribute('data-lazy-src') || img.getAttribute('data-original');
+      if (lazy && (!img.getAttribute('src') || img.getAttribute('src').startsWith('data:'))) img.setAttribute('src', lazy);
+    });
+    return doc;
+  }
+
+  function readabilityCandidate(doc, baseUrl, source) {
+    try {
+      const clone = prepDoc(doc.cloneNode(true), baseUrl);
+      const art = new Readability(clone, { charThreshold: 300 }).parse();
+      if (!art || !art.content) return null;
+      return { source, title: art.title, byline: art.byline, siteName: art.siteName, published: art.publishedTime,
+               html: art.content, length: textLen(art.textContent) };
+    } catch (e) { return null; }
+  }
+
+  // Pull a balanced JSON object out of inline JS like `Fusion.globalContent = {...};`
+  function jsonAt(text, start) {
+    const i = text.indexOf('{', start);
+    if (i < 0 || i - start > 5) return null;
+    let depth = 0, inStr = false, esc = false;
+    for (let j = i; j < text.length && j - i < 6e6; j++) {
+      const c = text[j];
+      if (inStr) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') inStr = false; continue; }
+      if (c === '"') inStr = true;
+      else if (c === '{') depth++;
+      else if (c === '}' && --depth === 0) { try { return JSON.parse(text.slice(i, j + 1)); } catch { return null; } }
+    }
+    return null;
+  }
+
+  function structuredCandidates(doc, source) {
+    const blobs = [];
+    doc.querySelectorAll('script[type="application/ld+json"], script[type="application/json"]').forEach(s => {
+      try { blobs.push(JSON.parse(s.textContent)); } catch { /* skip */ }
+    });
+    const ASSIGN = /(Fusion\.globalContent|window\.__INITIAL_STATE__|window\.__PRELOADED_STATE__|window\.__APOLLO_STATE__|window\.__NUXT__|window\.__DATA__)\s*=\s*/g;
+    doc.querySelectorAll('script:not([src])').forEach(s => {
+      const t = s.textContent; if (t.length < 200) return;
+      let m; ASSIGN.lastIndex = 0;
+      while ((m = ASSIGN.exec(t))) { const o = jsonAt(t, m.index + m[0].length); if (o) blobs.push(o); }
+    });
+
+    let headline = '';
+    const found = [];
+    const seen = new WeakSet();
+    const BODY_KEY = /^(articleBody|articlebody|body|bodyHtml|body_html|content|contentHtml|text|html|articleText|fullText|story)$/;
+
+    const walk = (o, depth) => {
+      if (!o || typeof o !== 'object' || depth > 14 || seen.has(o)) return;
+      seen.add(o);
+      if (Array.isArray(o)) {
+        // Arc Publishing / Fusion: content_elements = [{type:'text', content:'<p>…'}…]
+        if (o.length > 2 && o.filter(x => x && typeof x === 'object' && x.type === 'text' && typeof x.content === 'string').length > 2) {
+          const html = o.map(x => {
+            if (!x || typeof x !== 'object') return '';
+            if (x.type === 'text') return `<p>${x.content}</p>`;
+            if (x.type === 'header') return `<h${x.level || 2}>${x.content}</h${x.level || 2}>`;
+            if (x.type === 'image' && x.url) return `<figure><img src="${x.url}"><figcaption>${x.caption || ''}</figcaption></figure>`;
+            if (x.type === 'list' && Array.isArray(x.items)) return '<ul>' + x.items.map(i => `<li>${i.content || ''}</li>`).join('') + '</ul>';
+            return '';
+          }).join('\n');
+          found.push(html);
+        }
+        o.forEach(x => walk(x, depth + 1));
+        return;
+      }
+      for (const [k, v] of Object.entries(o)) {
+        if (!headline && /^(headline|title)$/i.test(k) && typeof v === 'string' && v.length < 300) headline = v;
+        if (typeof v === 'string' && BODY_KEY.test(k) && v.length > 400 && v.split(/\s+/).length > 60) found.push(v);
+        else if (v && typeof v === 'object') walk(v, depth + 1);
+      }
+    };
+    blobs.forEach(b => walk(b, 0));
+
+    return found.map(s => {
+      const html = /<(p|div|br|h\d)[\s>/]/i.test(s) ? s : s.split(/\n+/).map(x => x.trim()).filter(Boolean).map(x => `<p>${escapeHtml(x)}</p>`).join('\n');
+      const tmp = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+      return { source, title: headline || doc.title, html, length: textLen(tmp.body.textContent) };
+    });
+  }
+
+  const escapeHtml = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  function sanitize(html, baseUrl) {
+    const d = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+    d.querySelectorAll('script,style,iframe,frame,object,embed,form,input,button,select,textarea,link,meta,noscript,base,template')
+      .forEach(e => e.remove());
+    d.body.querySelectorAll('*').forEach(el => {
+      for (const a of [...el.attributes]) {
+        const n = a.name.toLowerCase();
+        if (n.startsWith('on') || n === 'style' || n === 'class' || n === 'id' || n === 'srcset' || n === 'sizes') { el.removeAttribute(a.name); continue; }
+        if (['href', 'src', 'poster', 'xlink:href', 'action', 'formaction', 'background'].includes(n)) {
+          if (/^\s*(javascript|vbscript|data:(?!image\/))/i.test(a.value)) { el.removeAttribute(a.name); continue; }
+          try { el.setAttribute(a.name, new URL(a.value, baseUrl).href); } catch { el.removeAttribute(a.name); }
+        }
+      }
+      if (el.tagName === 'A') { el.setAttribute('target', '_blank'); el.setAttribute('rel', 'noopener noreferrer'); }
+      if (el.tagName === 'IMG') el.setAttribute('loading', 'lazy');
+    });
+    return d.body.innerHTML;
+  }
+
+  // ------------------------------------------------------------------ 3. clean (cookie-less) fetch
+  async function cleanFetchDoc(url) {
+    const r = await send({ type: 'CLEAN_FETCH', url });
+    if (!r || !r.ok || !r.html) return null;
+    const doc = new DOMParser().parseFromString(r.html, 'text/html');
+    return { doc, url: r.url || url };
+  }
+
+  // ------------------------------------------------------------------ reader view
+  let readerHost = null, savedOverflow = '';
+  function openReader(c) {
+    closeReader();
+    const url = location.href;
+    const content = sanitize(c.html, url);
+    const labels = { page: 'this page’s own HTML', 'page-data': 'data embedded in this page', clean: 'a fresh cookie-less fetch',
+                     'clean-data': 'data in a fresh cookie-less fetch', reload: 'a reload with paywall scripts blocked' };
+    readerHost = document.createElement('div');
+    readerHost.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147483646;';
+    const root = readerHost.attachShadow({ mode: 'open' });
+    root.innerHTML = `
+      <style>
+        :host{all:initial}
+        .wrap{position:fixed;inset:0;overflow:auto;background:#fbfaf7;color:#1d1d1f;font:19px/1.65 Georgia,'Iowan Old Style',serif}
+        .bar{position:sticky;top:0;display:flex;gap:8px;align-items:center;padding:10px 16px;background:#1f2a44;color:#fff;
+             font:13px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;z-index:1}
+        .bar .src{flex:1;opacity:.85} .bar button{font:inherit;border:0;border-radius:6px;padding:6px 10px;cursor:pointer;background:#33415f;color:#fff}
+        .bar button.go{background:#ff922b;color:#1f2a44;font-weight:600}
+        article{max-width:700px;margin:0 auto;padding:32px 20px 80px}
+        h1{font-size:2em;line-height:1.2;margin:0 0 .3em} .meta{font:14px system-ui,sans-serif;color:#6c757d;margin-bottom:2em}
+        img,video,figure{max-width:100%;height:auto} figure{margin:1.5em 0} figcaption{font-size:.75em;color:#6c757d}
+        a{color:#1c5dbf} blockquote{border-left:3px solid #ced4da;margin:1em 0;padding-left:1em;color:#495057}
+        pre{white-space:pre-wrap} table{border-collapse:collapse} td,th{border:1px solid #dee2e6;padding:4px}
+        @media (prefers-color-scheme: dark){.wrap{background:#16181d;color:#e9ecef} a{color:#74c0fc} .meta,figcaption{color:#adb5bd}}
+      </style>
+      <div class="wrap">
+        <div class="bar">
+          <span class="src"></span>
+          <button id="smaller" title="Smaller text">A−</button><button id="bigger" title="Bigger text">A+</button>
+          <button id="save" class="go">Save snapshot</button><button id="close">Show original ✕</button>
+        </div>
+        <article><h1></h1><div class="meta"></div><div class="body">${content}</div></article>
+      </div>`;
+    root.querySelector('h1').textContent = c.title || document.title;
+    root.querySelector('.meta').textContent = [c.byline, c.siteName || location.hostname, c.published && new Date(c.published).toLocaleDateString()].filter(Boolean).join(' · ');
+    root.querySelector('.src').textContent = `Recovered from ${labels[c.source] || c.source} · ${Math.round(c.length / 5)} words`;
+    let size = 19;
+    const wrap = root.querySelector('.wrap');
+    root.getElementById('smaller').onclick = () => { size = Math.max(14, size - 1); wrap.style.fontSize = size + 'px'; };
+    root.getElementById('bigger').onclick = () => { size = Math.min(28, size + 1); wrap.style.fontSize = size + 'px'; };
+    root.getElementById('close').onclick = closeReader;
+    root.getElementById('save').onclick = () => saveSnapshot(root, c);
+    savedOverflow = document.documentElement.style.overflow;
+    document.documentElement.style.setProperty('overflow', 'hidden', 'important');
+    document.documentElement.appendChild(readerHost);
+    PWR.lastCandidate = c;
+  }
+  function closeReader() {
+    if (!readerHost) return;
+    readerHost.remove(); readerHost = null;
+    document.documentElement.style.overflow = savedOverflow;
+  }
+
+  // Self-contained .html (images inlined as data: URLs) — your own local "archive" copy.
+  async function saveSnapshot(root, c) {
+    const btn = root.getElementById('save');
+    btn.textContent = 'Saving…'; btn.disabled = true;
+    const body = root.querySelector('.body').cloneNode(true);
+    const imgs = [...body.querySelectorAll('img')].slice(0, 40);
+    await Promise.all(imgs.map(async img => {
+      const r = await send({ type: 'FETCH_DATAURL', url: img.src });
+      if (r?.ok) img.src = r.dataUrl;
+    }));
+    const title = c.title || document.title;
+    const when = new Date();
+    const style = root.querySelector('style').textContent.replace(/\.bar[^}]*}/g, '');
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
+<style>${style} body{margin:0} .wrap{position:static} .snap{font:13px system-ui,sans-serif;background:#fff4e6;padding:10px 16px;color:#a1410b}</style></head>
+<body><div class="wrap"><div class="snap">Snapshot of <a href="${escapeHtml(location.href)}">${escapeHtml(location.href)}</a> · saved ${when.toLocaleString()} with Paywall Reader</div>
+<article><h1>${escapeHtml(title)}</h1><div class="meta">${escapeHtml(root.querySelector('.meta').textContent)}</div>${body.innerHTML}</article></div></body></html>`;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    const slug = title.toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'article';
+    a.download = `${slug}-${when.toISOString().slice(0, 10)}.html`;
+    document.documentElement.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    btn.textContent = 'Saved ✓'; btn.disabled = false;
+  }
+
+  // ------------------------------------------------------------------ orchestrator
+  let running = false;
+  async function unlock({ forceReader = false, afterCleanReload = false, prevLen = 0 } = {}) {
+    if (running) return;
+    running = true;
+    try {
+      const settings = (await send({ type: 'GET_SETTINGS' })) || {};
+      toast('Unlocking…', { sticky: true });
+
+      const before = visibleArticleLength();
+      const inPlace = unlockInPlace();
+      const visible = visibleArticleLength();
+
+      const cands = [];
+      const src = afterCleanReload ? 'reload' : 'page';
+      const pc = readabilityCandidate(document, location.href, src); if (pc) cands.push(pc);
+      cands.push(...structuredCandidates(document, afterCleanReload ? 'reload' : 'page-data'));
+
+      if (settings.cleanFetch !== false && !afterCleanReload) {
+        toast('Unlocking… fetching a fresh copy without cookies', { sticky: true });
+        const cf = await cleanFetchDoc(location.href);
+        if (cf) {
+          const c = readabilityCandidate(cf.doc, cf.url, 'clean'); if (c) cands.push(c);
+          cands.push(...structuredCandidates(cf.doc, 'clean-data'));
+        }
+      }
+
+      cands.sort((a, b) => b.length - a.length);
+      const best = cands[0];
+      const better = best && best.length >= MIN_CHARS && best.length > visible * 1.2;
+
+      // After a clean reload: success if the reload itself delivered clearly more text than before.
+      const now = Math.max(visible, best?.length || 0);
+      if (afterCleanReload && !forceReader && now >= MIN_CHARS && now > prevLen * 1.3) {
+        if (best && better) { hideToast(); openReader(best); }
+        else toast('Unlocked ✓ — reloaded without cookies and paywall scripts', { actions: [
+          { label: 'Reader view', primary: true, onClick: () => { hideToast(); unlock({ forceReader: true }); } }] });
+        await send({ type: 'UNLOCK_RESULT', ok: true, how: 'reload', afterCleanReload });
+        return { ok: true, how: 'reload' };
+      }
+
+      if (best && (better || forceReader)) {
+        hideToast();
+        openReader(best);
+        await send({ type: 'UNLOCK_RESULT', ok: true, how: best.source, afterCleanReload });
+        return { ok: true, how: best.source };
+      }
+      // In-place counts only if hidden text was revealed, or a pure overlay sat on top of a full-length article.
+      const revealedText = visible >= MIN_CHARS && visible > before * 1.3;
+      const overlayOnly = inPlace.overlay > 0 && inPlace.inline === 0 && visible >= 2000;
+      if (revealedText || overlayOnly) {
+        toast('Paywall overlay removed ✓', { actions: [{ label: 'Reader view', primary: true, onClick: () => { hideToast(); unlock({ forceReader: true }); } }] });
+        await send({ type: 'UNLOCK_RESULT', ok: true, how: 'in-place', afterCleanReload });
+        return { ok: true, how: 'in-place' };
+      }
+      if (settings.cleanReload !== false && !afterCleanReload) {
+        toast('Reloading with paywall scripts blocked and cookies stripped…', { sticky: true });
+        await send({ type: 'CLEAN_RELOAD', url: location.href, prevLen: now });
+        return { ok: null, how: 'reloading' };
+      }
+      toast('Couldn’t unlock: the full text isn’t sent to this browser (server-side / hard paywall).', { sticky: true,
+        actions: [{ label: '✕', onClick: hideToast }] });
+      await send({ type: 'UNLOCK_RESULT', ok: false, afterCleanReload });
+      return { ok: false };
+    } finally {
+      running = false;
+    }
+  }
+
+  globalThis.PWR = { WALL_SELECTORS, NEGATIVE, unlock, openReader, closeReader, toast, hideToast,
+                     _test: { structuredCandidates, readabilityCandidate, sanitize } };
+})();

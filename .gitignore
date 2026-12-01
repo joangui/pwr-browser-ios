@@ -1,0 +1,10 @@
+*.xcodeproj/
+build/
+DerivedData/
+Payload/
+*.ipa
+screenshots/
+ci-output/
+mock-server.log
+.DS_Store
+xcuserdata/
