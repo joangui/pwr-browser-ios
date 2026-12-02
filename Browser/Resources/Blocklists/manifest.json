@@ -1,0 +1,61 @@
+{
+ "generated": "2026-12-02",
+ "lists": [
+  {
+   "file": "ads-network-1",
+   "group": "ads",
+   "kind": "network",
+   "rules": 40000,
+   "hash": "745e37e16096"
+  },
+  {
+   "file": "ads-network-2",
+   "group": "ads",
+   "kind": "network",
+   "rules": 15791,
+   "hash": "f32a47f18e5c"
+  },
+  {
+   "file": "ads-cosmetic-1",
+   "group": "ads",
+   "kind": "cosmetic",
+   "rules": 6769,
+   "hash": "785bef0a9bcb"
+  },
+  {
+   "file": "privacy-network-1",
+   "group": "privacy",
+   "kind": "network",
+   "rules": 40000,
+   "hash": "43dbea25dc98"
+  },
+  {
+   "file": "privacy-network-2",
+   "group": "privacy",
+   "kind": "network",
+   "rules": 17653,
+   "hash": "659107ab6310"
+  },
+  {
+   "file": "privacy-cosmetic-1",
+   "group": "privacy",
+   "kind": "cosmetic",
+   "rules": 1,
+   "hash": "205dd6ddfd85"
+  },
+  {
+   "file": "annoyances-network-1",
+   "group": "annoyances",
+   "kind": "network",
+   "rules": 1234,
+   "hash": "78c8c37dd73e"
+  },
+  {
+   "file": "annoyances-cosmetic-1",
+   "group": "annoyances",
+   "kind": "cosmetic",
+   "rules": 5222,
+   "hash": "f23332972869"
+  }
+ ]
+}

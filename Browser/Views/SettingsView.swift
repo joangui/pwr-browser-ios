@@ -58,8 +58,18 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Toggle("Block Ads and Trackers", isOn: $settings.blockAds)
+                    Toggle("Block Ads", isOn: $settings.blockAds)
+                    Toggle("Block Trackers", isOn: $settings.blockTrackers)
+                    Toggle("Hide Pop-ups and Social Widgets", isOn: $settings.hideAnnoyances)
                     Toggle("Dismiss Cookie Banners", isOn: $settings.dismissCookieBanners)
+                    NavigationLink("Blocking Off On (\(settings.blockingDisabledSites.count))") { BlockingOffSitesView() }
+                } header: {
+                    Text("Ads and Banners")
+                } footer: {
+                    Text("Uses EasyList, EasyList Spanish, EasyPrivacy and Fanboy’s pop-up lists (\(ContentBlocker.shared.totalRules.formatted()) rules, updated \(ContentBlocker.shared.listsDate)). If a site doesn’t work, turn blocking off for it from the Aa menu.")
+                }
+
+                Section {
                     Toggle("Reopen Tabs at Launch", isOn: $settings.restoreTabs)
                     Button("Clear History and Website Data…", role: .destructive) { confirmClear = true }
                 } header: {
@@ -168,6 +178,28 @@ struct ExcludedSitesView: View {
         if s.hasPrefix("www.") { s.removeFirst(4) }
         if !s.isEmpty && !settings.excludedSites.contains(s) { settings.excludedSites.append(s) }
         newSite = ""
+    }
+}
+
+struct BlockingOffSitesView: View {
+    @EnvironmentObject var settings: AppSettings
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(settings.blockingDisabledSites, id: \.self) { Text($0) }
+                    .onDelete { settings.blockingDisabledSites.remove(atOffsets: $0) }
+            } footer: {
+                Text("Ads, trackers and pop-ups aren’t blocked on these sites. Add a site from the Aa menu while you’re on it.")
+            }
+        }
+        .overlay {
+            if settings.blockingDisabledSites.isEmpty {
+                ContentUnavailableView("No Exceptions", systemImage: "checkmark.shield", description: Text("Blocking is on everywhere."))
+            }
+        }
+        .navigationTitle("Blocking Off On")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

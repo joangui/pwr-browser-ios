@@ -18,7 +18,11 @@ targets:
       - path: Browser
         excludes:
           - "Resources/JS/**"
+          - "Resources/Blocklists/**"
       - path: Browser/Resources/JS
+        type: folder
+        buildPhase: resources
+      - path: Browser/Resources/Blocklists
         type: folder
         buildPhase: resources
     settings:

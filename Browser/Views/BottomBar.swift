@@ -214,6 +214,13 @@ struct AddressPill: View {
                 }
             }
             Section {
+                Button {
+                    settings.toggleBlocking(tab.url)
+                    tab.webView.reload()
+                } label: {
+                    Label(settings.isBlockingDisabled(tab.url) ? "Turn On Ad Blocking for This Site" : "Turn Off Ad Blocking for This Site",
+                          systemImage: settings.isBlockingDisabled(tab.url) ? "checkmark.shield" : "shield.slash")
+                }
                 Button { settings.toggleExcluded(tab.url) } label: {
                     Label(settings.isExcluded(tab.url) ? "Allow Paywall Unlock on This Site" : "Never Unlock on This Site",
                           systemImage: "nosign")
