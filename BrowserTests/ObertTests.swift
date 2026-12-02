@@ -138,3 +138,17 @@ final class SpeechRateTests: XCTestCase {
         XCTAssertTrue(rates.allSatisfy { $0 >= AVSpeechUtteranceMinimumSpeechRate && $0 <= AVSpeechUtteranceMaximumSpeechRate })
     }
 }
+
+final class UpdateCheckerTests: XCTestCase {
+    func testParsesSideStoreSource() throws {
+        let json = """
+        {"name":"Obert","apps":[{"bundleIdentifier":"com.joanguisado.obert","versions":[
+          {"version":"1.1.42","buildVersion":"42","localizedDescription":"Ad blocking",
+           "downloadURL":"https://github.com/joangui/pwr-browser-ios/releases/download/latest/Obert.ipa","size":1}]}]}
+        """
+        let update = try XCTUnwrap(UpdateChecker.parse(Data(json.utf8)))
+        XCTAssertEqual(update.build, 42)
+        XCTAssertEqual(update.version, "1.1.42")
+        XCTAssertEqual(update.notes, "Ad blocking")
+    }
+}

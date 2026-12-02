@@ -4,6 +4,16 @@ GitHub builds an **unsigned** `Obert.ipa` on every push to `main` and attaches i
 [**latest** release](../../releases/tag/latest).
 A free Apple ID can sign it for your own iPhone. That signature lasts **7 days**, after which the app must be refreshed. You can do this by hand with Sideloadly, or let AltStore/SideStore do it automatically.
 
+## Recommended — SideStore with automatic updates
+Every build on GitHub publishes the IPA **and** a SideStore source, so SideStore can find new versions on its own.
+
+1. In **SideStore › Sources › +**, add:
+   `https://github.com/joangui/pwr-browser-ios/releases/download/latest/source.json`
+2. Open the Obert source and tap **Get** to install it (this also takes over a copy installed with Sideloadly; your data stays).
+3. When a new build is ready, SideStore shows it under **My Apps › Updates** → tap **Update**.
+   Obert also shows an “Obert x.y is available” card on its start page; **Update** there opens SideStore on the new build.
+4. SideStore refreshes the 7-day signature on the phone, with its VPN helper switched on.
+
 ## Option A — Sideloadly (simplest, Mac or Windows)
 1. Download `Obert.ipa` from the latest release.
 2. Install **Sideloadly** from sideloadly.io and connect your iPhone with a cable. Tap "Trust this computer" on the phone.

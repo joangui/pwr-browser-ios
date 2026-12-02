@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @EnvironmentObject var settings: AppSettings
+    @EnvironmentObject var updates: UpdateChecker
     @EnvironmentObject var bookmarks: BookmarkStore
     @EnvironmentObject var history: HistoryStore
     @Environment(\.dismiss) private var dismiss
@@ -89,7 +90,16 @@ struct SettingsView: View {
                 }
 
                 Section("About") {
-                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")
+                    LabeledContent("Version", value: "\(updates.installedVersion) (\(updates.installedBuild))")
+                    if let update = updates.available {
+                        Button {
+                            updates.install(update) { url in TabManager.shared.selected?.load(url); dismiss() }
+                        } label: {
+                            Label("Install Obert \(update.version) with SideStore", systemImage: "arrow.down.app")
+                        }
+                    } else {
+                        Button { Task { await updates.check() } } label: { Label("Check for Updates", systemImage: "arrow.clockwise") }
+                    }
                     LabeledContent("Engine", value: "WebKit")
                 }
             }
