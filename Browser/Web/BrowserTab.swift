@@ -157,6 +157,59 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
     func unlockPaywall() { paywall = .working; dispatch(["type": "UNLOCK_NOW"]) }
     func readerView() { dispatch(["type": "UNLOCK_NOW", "reader": true]) }
 
+    // MARK: reading list
+    /// Adds the page to the Reading List and stores a clean offline copy of the article
+    /// (the unlocked reader text when available, images inlined).
+    func addToReadingList() {
+        guard let url, !showsStartPage, let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return }
+        let item = ReadingListStore.shared.add(url: url, title: title)
+        Haptics.success()
+        manager?.flash("Added to Reading List", systemImage: "eyeglasses")
+        webView.callAsyncJavaScript("return (globalThis.PWR && PWR.readLaterSnapshot) ? await PWR.readLaterSnapshot() : null",
+                                    arguments: [:], in: nil, in: PaywallBridge.world) { result in
+            guard case .success(let value) = result, let d = value as? [String: Any],
+                  let html = d["html"] as? String, !html.isEmpty else { return }
+            ReadingListStore.shared.attachSnapshot(to: item.id, html: html, title: d["title"] as? String,
+                                                   excerpt: d["excerpt"] as? String,
+                                                   words: (d["words"] as? NSNumber)?.intValue ?? 0)
+        }
+    }
+
+    /// Opens a Reading List item: the saved (already unlocked) copy if there is one, otherwise the live page.
+    func openReadingItem(_ item: ReadingItem, live: Bool = false) {
+        ReadingListStore.shared.setRead(item.id, true)
+        if !live, let html = ReadingListStore.shared.savedHTML(for: item) {
+            showsStartPage = false
+            paywall = .none
+            webView.loadHTMLString(html, baseURL: item.url)
+        } else {
+            load(item.url)
+        }
+    }
+
+    // MARK: listen
+    /// Reads the article aloud (the reader text when available, otherwise the page's main text).
+    func listen() {
+        let fallbackTitle = displayTitle
+        let site = URLInput.bareHost(url) ?? ""
+        webView.callAsyncJavaScript("return (globalThis.PWR && PWR.listenText) ? PWR.listenText() : null",
+                                    arguments: [:], in: nil, in: PaywallBridge.world) { [weak self] result in
+            var paragraphs: [String] = []
+            var title = fallbackTitle
+            var lang: String?
+            if case .success(let value) = result, let d = value as? [String: Any] {
+                paragraphs = d["paragraphs"] as? [String] ?? []
+                if let t = d["title"] as? String, !t.isEmpty { title = t }
+                lang = d["lang"] as? String
+            }
+            if paragraphs.isEmpty {
+                self?.manager?.flash("Nothing to read aloud on this page", systemImage: "speaker.slash")
+                return
+            }
+            SpeechPlayer.shared.start(title: title, site: site, paragraphs: paragraphs, language: lang)
+        }
+    }
+
     func startCleanReload(url: URL, prevLen: Int) {
         guard let host = url.host else { return }
         paywall = .working

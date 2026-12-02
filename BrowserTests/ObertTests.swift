@@ -1,4 +1,5 @@
 import XCTest
+import AVFoundation
 @testable import Obert
 
 final class URLInputTests: XCTestCase {
@@ -90,5 +91,31 @@ final class ContentBlockerTests: XCTestCase {
         for name in ["shim", "Readability", "unlock", "detector"] {
             XCTAssertNotNil(Bundle.main.url(forResource: name, withExtension: "js", subdirectory: "JS"), "\(name).js missing")
         }
+    }
+}
+
+final class ReadingListTests: XCTestCase {
+    func testSameArticleKey() {
+        let a = URL(string: "https://www.ara.cat/societat/article.html?utm_source=x&id=3#comments")!
+        let b = URL(string: "https://ara.cat/societat/article.html?id=3")!
+        XCTAssertEqual(ReadingListStore.key(a), ReadingListStore.key(b))
+        XCTAssertNotEqual(ReadingListStore.key(b), ReadingListStore.key(URL(string: "https://ara.cat/societat/article.html?id=4")!))
+    }
+
+    func testReadingTime() {
+        var item = ReadingItem(url: URL(string: "https://example.com")!, title: "t", site: "example.com")
+        XCTAssertEqual(item.minutes, 0)
+        item.words = 1100
+        XCTAssertEqual(item.minutes, 5)
+    }
+}
+
+@MainActor
+final class SpeechRateTests: XCTestCase {
+    func testRatesStayInRangeAndGrow() {
+        let rates = SpeechPlayer.rates.map { SpeechPlayer.utteranceRate(for: $0) }
+        XCTAssertEqual(rates, rates.sorted())
+        XCTAssertEqual(SpeechPlayer.utteranceRate(for: 1), AVSpeechUtteranceDefaultSpeechRate)
+        XCTAssertTrue(rates.allSatisfy { $0 >= AVSpeechUtteranceMinimumSpeechRate && $0 <= AVSpeechUtteranceMaximumSpeechRate })
     }
 }

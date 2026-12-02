@@ -17,8 +17,18 @@ final class PaywallBridge: NSObject, WKScriptMessageHandlerWithReply {
         }.joined(separator: "\n;\n")
     }()
 
+    /// Cookie-consent banner handling runs in every frame (some consent dialogs live in iframes).
+    static let cookieScriptSource: String = {
+        guard let url = Bundle.main.url(forResource: "cookies", withExtension: "js", subdirectory: "JS")
+                ?? Bundle.main.url(forResource: "cookies", withExtension: "js") else { return "" }
+        return (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+    }()
+
     static func install(on ucc: WKUserContentController) {
         ucc.addUserScript(WKUserScript(source: scriptSource, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: world))
+        if !cookieScriptSource.isEmpty {
+            ucc.addUserScript(WKUserScript(source: cookieScriptSource, injectionTime: .atDocumentEnd, forMainFrameOnly: false, in: world))
+        }
         ucc.addScriptMessageHandler(shared, contentWorld: world, name: handlerName)
     }
 
@@ -42,7 +52,23 @@ final class PaywallBridge: NSObject, WKScriptMessageHandlerWithReply {
         switch type {
         case "GET_SETTINGS":
             return (["mode": settings.paywallMode.rawValue, "countdown": settings.countdown,
-                     "cleanFetch": settings.cleanFetch, "cleanReload": settings.cleanReload], nil)
+                     "cleanFetch": settings.cleanFetch, "cleanReload": settings.cleanReload,
+                     "cookieBanners": settings.dismissCookieBanners, "reader": settings.readerPrefs], nil)
+
+        case "SAVE_READER_PREFS":
+            if let prefs = body["prefs"] as? [String: Any] { settings.updateReaderPrefs(prefs) }
+            return (["ok": true], nil)
+
+        case "LISTEN":
+            tab?.listen()
+            return (["ok": true], nil)
+
+        case "READ_LATER":
+            tab?.addToReadingList()
+            return (["ok": true], nil)
+
+        case "COOKIE_BANNER":
+            return (["ok": true], nil)
 
         case "PAYWALL_DETECTED":
             tab?.paywall = .detected

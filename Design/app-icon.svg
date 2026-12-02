@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+  <linearGradient id="bg" x1="0.1" y1="0" x2="0.45" y2="1"><stop offset="0" stop-color="#1a2448"/><stop offset="1" stop-color="#080c1c"/></linearGradient>
+  <radialGradient id="halo" cx="512" cy="480" r="560" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#ff9a45" stop-opacity="0.28"/><stop offset="0.5" stop-color="#ff9a45" stop-opacity="0.07"/><stop offset="1" stop-color="#ff9a45" stop-opacity="0"/></radialGradient>
+  <linearGradient id="ring" x1="0.1" y1="0" x2="0.9" y2="1">
+    <stop offset="0" stop-color="#fffdf8"/><stop offset="0.5" stop-color="#ffeacf"/><stop offset="1" stop-color="#f2bb85"/></linearGradient>
+  <radialGradient id="core" cx="512" cy="420" r="168" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#fff8e6"/><stop offset="0.55" stop-color="#ffcf7a"/><stop offset="1" stop-color="#ff9440"/></radialGradient>
+  <linearGradient id="flow" x1="0" y1="440" x2="0" y2="1024" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#ffcf7a" stop-opacity="1"/><stop offset="0.33" stop-color="#ff9a45" stop-opacity="0.95"/>
+    <stop offset="0.48" stop-color="#ff9a45" stop-opacity="0.45"/><stop offset="0.75" stop-color="#ff9a45" stop-opacity="0.12"/><stop offset="1" stop-color="#ff9a45" stop-opacity="0"/></linearGradient>
+  <filter id="b40" filterUnits="userSpaceOnUse" x="-100" y="-100" width="1224" height="1224"><feGaussianBlur stdDeviation="38"/></filter>
+  <filter id="b18" filterUnits="userSpaceOnUse" x="-100" y="-100" width="1224" height="1224"><feGaussianBlur stdDeviation="18"/></filter>
+  <filter id="b6" filterUnits="userSpaceOnUse" x="-100" y="-100" width="1224" height="1224"><feGaussianBlur stdDeviation="6"/></filter>
+  <filter id="shadow" filterUnits="userSpaceOnUse" x="-100" y="-100" width="1224" height="1224"><feDropShadow dx="0" dy="20" stdDeviation="24" flood-color="#000" flood-opacity="0.5"/></filter>
+  <mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><rect width="1024" height="1024" fill="#fff"/><path d="M462,540.8 L562,540.8 L584,742 L440,742 Z" fill="#000"/></mask>
+  <radialGradient id="inner" cx="512" cy="440" r="168" gradientUnits="userSpaceOnUse">
+    <stop offset="0.82" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#7a2a00" stop-opacity="0.16"/></radialGradient>
+</defs>
+<rect width="1024" height="1024" fill="url(#bg)"/>
+<rect width="1024" height="1024" fill="url(#halo)"/>
+<!-- light pouring out of the opened O: a widening, fading cone -->
+<path d="M440,712 L584,712 L842,1080 L182,1080 Z" fill="url(#flow)" opacity="0.45" filter="url(#b40)"/>
+<path d="M462,540.8 L562,540.8 L588,742 L702,1060 L322,1060 L436,742 Z" fill="url(#flow)" opacity="0.75" filter="url(#b18)"/>
+<path d="M466,540.8 L558,540.8 L584,742 L608,812 L416,812 L440,742 Z" fill="url(#flow)" opacity="0.9" filter="url(#b6)"/>
+<!-- the glowing counter: the round head of a keyhole -->
+<circle cx="512" cy="440" r="186" fill="#ffcf7a" opacity="0.55" filter="url(#b18)"/>
+<circle cx="512" cy="440" r="168" fill="url(#core)"/>
+<circle cx="512" cy="440" r="168" fill="url(#inner)"/>
+<!-- the O, opened by the keyhole slot -->
+<g filter="url(#shadow)"><circle cx="512" cy="440" r="232.0" fill="none" stroke="url(#ring)" stroke-width="128" mask="url(#cut)"/></g>
+<path d="M242,410 A270,270 0 0 1 718,240" fill="none" stroke="#fff" stroke-opacity="0.35" stroke-width="14" stroke-linecap="round" filter="url(#b6)"/>
+</svg>

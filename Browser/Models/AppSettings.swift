@@ -62,6 +62,38 @@ enum PaywallMode: String, CaseIterable, Identifiable {
     }
 }
 
+enum ReaderTheme: String, CaseIterable, Identifiable {
+    case auto, light, sepia, dark, black
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .auto: return "Match System"
+        case .light: return "Light"
+        case .sepia: return "Sepia"
+        case .dark: return "Dark"
+        case .black: return "Black"
+        }
+    }
+}
+
+enum ReaderFont: String, CaseIterable, Identifiable {
+    case serif, sans, rounded
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .serif: return "Serif"
+        case .sans: return "Sans Serif"
+        case .rounded: return "Rounded"
+        }
+    }
+}
+
+enum ReaderWidth: String, CaseIterable, Identifiable {
+    case narrow, normal, wide
+    var id: String { rawValue }
+    var label: String { rawValue.capitalized }
+}
+
 @MainActor
 final class AppSettings: ObservableObject {
     static let shared = AppSettings()
@@ -78,6 +110,13 @@ final class AppSettings: ObservableObject {
     @Published var cleanFetch: Bool { didSet { d.set(cleanFetch, forKey: "cleanFetch") } }
     @Published var cleanReload: Bool { didSet { d.set(cleanReload, forKey: "cleanReload") } }
     @Published var excludedSites: [String] { didSet { d.set(excludedSites, forKey: "excludedSites") } }
+    @Published var dismissCookieBanners: Bool { didSet { d.set(dismissCookieBanners, forKey: "dismissCookieBanners") } }
+    // Reader view appearance (shared by the reader and saved Reading List copies)
+    @Published var readerTheme: ReaderTheme { didSet { d.set(readerTheme.rawValue, forKey: "readerTheme") } }
+    @Published var readerFont: ReaderFont { didSet { d.set(readerFont.rawValue, forKey: "readerFont") } }
+    @Published var readerSize: Int { didSet { d.set(readerSize, forKey: "readerSize") } }
+    @Published var readerWidth: ReaderWidth { didSet { d.set(readerWidth.rawValue, forKey: "readerWidth") } }
+    @Published var speechRate: Double { didSet { d.set(speechRate, forKey: "speechRate") } }
 
     private init() {
         searchEngine = SearchEngine(rawValue: d.string(forKey: "searchEngine") ?? "") ?? .google
@@ -89,6 +128,23 @@ final class AppSettings: ObservableObject {
         cleanFetch = d.object(forKey: "cleanFetch") as? Bool ?? true
         cleanReload = d.object(forKey: "cleanReload") as? Bool ?? true
         excludedSites = d.stringArray(forKey: "excludedSites") ?? []
+        dismissCookieBanners = d.object(forKey: "dismissCookieBanners") as? Bool ?? true
+        readerTheme = ReaderTheme(rawValue: d.string(forKey: "readerTheme") ?? "") ?? .auto
+        readerFont = ReaderFont(rawValue: d.string(forKey: "readerFont") ?? "") ?? .serif
+        readerSize = d.object(forKey: "readerSize") as? Int ?? 19
+        readerWidth = ReaderWidth(rawValue: d.string(forKey: "readerWidth") ?? "") ?? .normal
+        speechRate = d.object(forKey: "speechRate") as? Double ?? 1.0
+    }
+
+    var readerPrefs: [String: Any] {
+        ["theme": readerTheme.rawValue, "font": readerFont.rawValue, "size": readerSize, "width": readerWidth.rawValue]
+    }
+
+    func updateReaderPrefs(_ p: [String: Any]) {
+        if let t = (p["theme"] as? String).flatMap(ReaderTheme.init(rawValue:)), t != readerTheme { readerTheme = t }
+        if let f = (p["font"] as? String).flatMap(ReaderFont.init(rawValue:)), f != readerFont { readerFont = f }
+        if let w = (p["width"] as? String).flatMap(ReaderWidth.init(rawValue:)), w != readerWidth { readerWidth = w }
+        if let n = (p["size"] as? NSNumber)?.intValue, n != readerSize { readerSize = min(32, max(13, n)) }
     }
 
     func isExcluded(_ url: URL?) -> Bool {

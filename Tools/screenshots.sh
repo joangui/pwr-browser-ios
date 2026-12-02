@@ -35,6 +35,8 @@ shot 05-address-suggestions   7 -editAddress
 shot 06-tab-switcher         16 -openURL "https://www.apple.com/" -extraTabs "https://github.com/,https://www.uoc.edu/" -showTabs
 shot 07-settings              6 -showSettings
 shot 08-bookmarks             6 -showBookmarks
+shot 10-listen-to-page       22 -openURL "https://en.wikipedia.org/wiki/Barcelona" -listen
+shot 11-reading-list          8 -demoReadingList -showReadingList
 xcrun simctl ui "$UDID" appearance dark
 shot 09-dark-website         14 -openURL "https://www.bbc.com/news"
 xcrun simctl ui "$UDID" appearance light

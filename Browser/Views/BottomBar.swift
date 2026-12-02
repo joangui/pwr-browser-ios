@@ -8,6 +8,7 @@ struct BottomBar: View {
     @EnvironmentObject var tabs: TabManager
     @EnvironmentObject var bookmarks: BookmarkStore
     @EnvironmentObject var settings: AppSettings
+    @EnvironmentObject var readingList: ReadingListStore
 
     var body: some View {
         VStack(spacing: 6) {
@@ -24,6 +25,7 @@ struct BottomBar: View {
                 barButton("book", enabled: true) { sheet = .bookmarks }
                     .contextMenu {
                         Button { sheet = .addBookmark } label: { Label("Add Bookmark", systemImage: "plus") }
+                        Button { sheet = .readingList } label: { Label("Reading List", systemImage: "eyeglasses") }
                         Button { sheet = .history } label: { Label("History", systemImage: "clock") }
                         Button { sheet = .downloads } label: { Label("Downloads", systemImage: "arrow.down.circle") }
                     }
@@ -53,6 +55,11 @@ struct BottomBar: View {
                 Button { ShareSheet.present([url]) } label: { Label("Share…", systemImage: "square.and.arrow.up") }
                 Button { UIPasteboard.general.url = url } label: { Label("Copy Link", systemImage: "doc.on.doc") }
                 Button { sheet = .addBookmark } label: { Label("Add Bookmark", systemImage: "book") }
+                if readingList.contains(url) {
+                    Button { readingList.remove(url: url) } label: { Label("Remove from Reading List", systemImage: "eyeglasses") }
+                } else {
+                    Button { tab.addToReadingList() } label: { Label("Add to Reading List", systemImage: "eyeglasses") }
+                }
                 if bookmarks.isBookmarked(url) {
                     Button(role: .destructive) { bookmarks.removeLinks(matching: url) } label: { Label("Remove Bookmark", systemImage: "bookmark.slash") }
                 }
@@ -61,6 +68,7 @@ struct BottomBar: View {
             Button { tabs.openTab() } label: { Label("New Tab", systemImage: "plus.square.on.square") }
             Button { tabs.openTab(isPrivate: true) } label: { Label("New Private Tab", systemImage: "hand.raised") }
             Divider()
+            Button { sheet = .readingList } label: { Label("Reading List", systemImage: "eyeglasses") }
             Button { sheet = .history } label: { Label("History", systemImage: "clock") }
             Button { sheet = .downloads } label: { Label("Downloads", systemImage: "arrow.down.circle") }
             Button { sheet = .settings } label: { Label("Settings", systemImage: "gearshape") }
@@ -84,6 +92,9 @@ struct BottomBar: View {
         .contextMenu {
             Button { tabs.openTab() } label: { Label("New Tab", systemImage: "plus") }
             Button { tabs.openTab(isPrivate: true) } label: { Label("New Private Tab", systemImage: "hand.raised") }
+            if let last = tabs.recentlyClosed.first {
+                Button { tabs.reopen(last) } label: { Label("Reopen Closed Tab", systemImage: "arrow.uturn.backward") }
+            }
             Button(role: .destructive) { tabs.close(tab) } label: { Label("Close This Tab", systemImage: "xmark") }
         }
     }
@@ -93,6 +104,7 @@ struct AddressPill: View {
     @ObservedObject var tab: BrowserTab
     @Binding var editing: Bool
     @EnvironmentObject var settings: AppSettings
+    @EnvironmentObject var tabs: TabManager
 
     var body: some View {
         HStack(spacing: 4) {
@@ -117,6 +129,7 @@ struct AddressPill: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .contextMenu { addressMenu }
             paywallIndicator
             if !tab.showsStartPage {
                 Button { tab.isLoading ? tab.stop() : tab.reload() } label: {
@@ -145,10 +158,46 @@ struct AddressPill: View {
         }
     }
 
+    /// Long-press on the address bar (like Safari): copy, paste and go, close tab / other tabs.
+    @ViewBuilder private var addressMenu: some View {
+        Section {
+            if let url = tab.url, !tab.showsStartPage {
+                Button { UIPasteboard.general.url = url; Haptics.success() } label: { Label("Copy", systemImage: "doc.on.doc") }
+            }
+            if UIPasteboard.general.hasStrings || UIPasteboard.general.hasURLs {
+                Button {
+                    let text = UIPasteboard.general.url?.absoluteString ?? UIPasteboard.general.string ?? ""
+                    tab.submit(text)
+                } label: { Label("Paste and Go", systemImage: "doc.on.clipboard") }
+            }
+        }
+        if let url = tab.url, !tab.showsStartPage {
+            Section {
+                Button { tab.listen() } label: { Label("Listen to Page", systemImage: "headphones") }
+                if !ReadingListStore.shared.contains(url) {
+                    Button { tab.addToReadingList() } label: { Label("Add to Reading List", systemImage: "eyeglasses") }
+                }
+            }
+        }
+        Section {
+            Button { tabs.openTab(isPrivate: tab.isPrivate) } label: { Label("New Tab", systemImage: "plus.square.on.square") }
+            if let last = tabs.recentlyClosed.first, !tab.isPrivate {
+                Button { tabs.reopen(last) } label: { Label("Reopen Closed Tab", systemImage: "arrow.uturn.backward") }
+            }
+            Button(role: .destructive) { tabs.close(tab) } label: { Label("Close Tab", systemImage: "xmark") }
+            if (tab.isPrivate ? tabs.privateTabs.count : tabs.tabs.count) > 1 {
+                Button(role: .destructive) { tabs.closeOthers(keeping: tab) } label: {
+                    Label("Close Other Tabs", systemImage: "xmark.square")
+                }
+            }
+        }
+    }
+
     private var pageMenu: some View {
         Menu {
             Section {
                 Button { tab.readerView() } label: { Label("Reader View", systemImage: "doc.plaintext") }
+                Button { tab.listen() } label: { Label("Listen to Page", systemImage: "headphones") }
                 Button { tab.unlockPaywall() } label: { Label("Unlock Paywall", systemImage: "lock.open") }
                 Button { tab.showFindInPage() } label: { Label("Find on Page", systemImage: "doc.text.magnifyingglass") }
                 Button { tab.translate() } label: { Label("Translate Page", systemImage: "character.bubble") }

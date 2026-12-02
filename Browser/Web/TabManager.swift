@@ -9,12 +9,21 @@ final class TabManager: ObservableObject {
     @Published private(set) var tabs: [BrowserTab] = []
     @Published private(set) var privateTabs: [BrowserTab] = []
     @Published var selectedID: UUID?
+    /// Recently closed normal tabs, newest first (kept across launches).
+    @Published private(set) var recentlyClosed: [ClosedTab] = []
+    /// The last closed tab object, so "Undo" brings it back with its back/forward history.
+    private var undoStash: (record: ClosedTab, tab: BrowserTab)?
+    /// Short confirmation shown at the top of the browser ("Added to Reading List").
+    @Published var flashMessage: FlashMessage?
+
+    func flash(_ text: String, systemImage: String) { flashMessage = FlashMessage(text: text, systemImage: systemImage) }
 
     var allTabs: [BrowserTab] { tabs + privateTabs }
     var selected: BrowserTab? { allTabs.first { $0.id == selectedID } }
     var isPrivateMode: Bool { selected?.isPrivate ?? false }
 
     private init() {
+        recentlyClosed = JSONStore.load([ClosedTab].self, from: Self.closedFile) ?? []
         restoreSession()
         if tabs.isEmpty { openTab(select: true) }
     }
@@ -41,10 +50,13 @@ final class TabManager: ObservableObject {
 
     func select(_ tab: BrowserTab) { selectedID = tab.id }
 
-    func close(_ tab: BrowserTab) {
+    @discardableResult
+    func close(_ tab: BrowserTab) -> ClosedTab? {
         tab.webView.stopLoading()
         let list = tab.isPrivate ? privateTabs : tabs
-        guard let i = list.firstIndex(where: { $0.id == tab.id }) else { return }
+        guard let i = list.firstIndex(where: { $0.id == tab.id }) else { return nil }
+        let record = remember(tab, index: i)
+        if let record { undoStash = (record, tab) }
         if tab.isPrivate { privateTabs.remove(at: i) } else { tabs.remove(at: i) }
         if selectedID == tab.id {
             let remaining = tab.isPrivate ? privateTabs : tabs
@@ -58,6 +70,18 @@ final class TabManager: ObservableObject {
         }
         if tabs.isEmpty && !(selected?.isPrivate ?? false) { openTab() }
         saveSession()
+        return record
+    }
+
+    /// Closes every tab in the same list (normal or private) except `keep`.
+    func closeOthers(keeping keep: BrowserTab) {
+        let others = (keep.isPrivate ? privateTabs : tabs).filter { $0.id != keep.id }
+        guard !others.isEmpty else { return }
+        for (i, t) in others.enumerated() { t.webView.stopLoading(); _ = remember(t, index: i) }
+        if keep.isPrivate { privateTabs = [keep] } else { tabs = [keep] }
+        selectedID = keep.id
+        undoStash = nil
+        saveSession()
     }
 
     func closeAll(isPrivate: Bool) {
@@ -65,11 +89,54 @@ final class TabManager: ObservableObject {
             privateTabs.removeAll()
             if selected == nil { selectedID = tabs.last?.id }
         } else {
+            for (i, t) in tabs.enumerated() { _ = remember(t, index: i) }
             tabs.removeAll()
             openTab()
         }
+        undoStash = nil
         saveSession()
     }
+
+    // MARK: recently closed
+    /// Re-opens a closed tab at its old position. The most recent one comes back with its full history.
+    @discardableResult
+    func reopen(_ record: ClosedTab? = nil, select: Bool = true) -> BrowserTab? {
+        guard let record = record ?? recentlyClosed.first else { return nil }
+        recentlyClosed.removeAll { $0.id == record.id }
+        saveClosed()
+        // Drop the empty start-page tab that was opened automatically when the last tab closed.
+        if tabs.count == 1, let only = tabs.first, only.showsStartPage, only.url == nil { tabs.removeAll() }
+        let tab: BrowserTab
+        if let stash = undoStash, stash.record.id == record.id {
+            tab = stash.tab
+            undoStash = nil
+        } else {
+            tab = BrowserTab(isPrivate: false)
+            tab.manager = self
+            tab.load(record.url)
+        }
+        tabs.insert(tab, at: min(max(0, record.index), tabs.count))
+        if select || selected == nil { selectedID = tab.id }
+        saveSession()
+        return tab
+    }
+
+    func clearRecentlyClosed() { recentlyClosed.removeAll(); undoStash = nil; saveClosed() }
+
+    private static let closedFile = "recently-closed.json"
+
+    private func remember(_ tab: BrowserTab, index: Int) -> ClosedTab? {
+        guard !tab.isPrivate, let url = tab.url, let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https" else { return nil }
+        let record = ClosedTab(url: url, title: tab.title.isEmpty ? URLInput.display(url) : tab.title, index: index, date: Date())
+        recentlyClosed.removeAll { $0.url == url }
+        recentlyClosed.insert(record, at: 0)
+        if recentlyClosed.count > 25 { recentlyClosed.removeLast(recentlyClosed.count - 25) }
+        saveClosed()
+        return record
+    }
+
+    private func saveClosed() { JSONStore.save(recentlyClosed, to: Self.closedFile) }
 
     /// obert://open?url=https://…  ·  obert://https://…  ·  plain http(s) URLs
     func handleIncoming(_ url: URL) {
@@ -110,4 +177,18 @@ final class TabManager: ObservableObject {
         let idx = UserDefaults.standard.integer(forKey: "session.index")
         selectedID = tabs.indices.contains(idx) ? tabs[idx].id : tabs.last?.id
     }
+}
+
+struct ClosedTab: Identifiable, Codable, Hashable {
+    var id = UUID()
+    var url: URL
+    var title: String
+    var index: Int
+    var date: Date
+}
+
+struct FlashMessage: Identifiable, Equatable {
+    let id = UUID()
+    let text: String
+    let systemImage: String
 }

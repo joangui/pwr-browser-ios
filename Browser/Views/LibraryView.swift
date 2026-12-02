@@ -2,11 +2,12 @@ import SwiftUI
 import QuickLook
 
 enum LibrarySection: String, CaseIterable, Identifiable {
-    case bookmarks = "Bookmarks", history = "History", downloads = "Downloads"
+    case bookmarks = "Bookmarks", readingList = "Reading List", history = "History", downloads = "Downloads"
     var id: String { rawValue }
     var icon: String {
         switch self {
         case .bookmarks: return "book"
+        case .readingList: return "eyeglasses"
         case .history: return "clock"
         case .downloads: return "arrow.down.circle"
         }
@@ -24,6 +25,7 @@ struct LibraryView: View {
             Group {
                 switch initial {
                 case .bookmarks: FolderView(folderID: bookmarks.root.id, onOpen: onOpen)
+                case .readingList: ReadingListView()
                 case .history: HistoryListView(onOpen: onOpen)
                 case .downloads: DownloadsListView()
                 }

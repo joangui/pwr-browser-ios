@@ -37,11 +37,35 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    Picker("Theme", selection: $settings.readerTheme) {
+                        ForEach(ReaderTheme.allCases) { Text($0.label).tag($0) }
+                    }
+                    Picker("Font", selection: $settings.readerFont) {
+                        ForEach(ReaderFont.allCases) { Text($0.label).tag($0) }
+                    }
+                    Stepper("Text Size: \(settings.readerSize)", value: $settings.readerSize, in: 13...32)
+                    Picker("Line Width", selection: $settings.readerWidth) {
+                        ForEach(ReaderWidth.allCases) { Text($0.label).tag($0) }
+                    }
+                    Picker("Listening Speed", selection: Binding(get: { settings.speechRate },
+                                                                 set: { SpeechPlayer.shared.setRate($0) })) {
+                        ForEach(SpeechPlayer.rates, id: \.self) { Text(SpeechPlayer.label(for: $0)).tag($0) }
+                    }
+                } header: {
+                    Text("Reader")
+                } footer: {
+                    Text("Also adjustable from the Aa button inside the reader. Saved Reading List articles use the same look.")
+                }
+
+                Section {
                     Toggle("Block Ads and Trackers", isOn: $settings.blockAds)
+                    Toggle("Dismiss Cookie Banners", isOn: $settings.dismissCookieBanners)
                     Toggle("Reopen Tabs at Launch", isOn: $settings.restoreTabs)
                     Button("Clear History and Website Data…", role: .destructive) { confirmClear = true }
                 } header: {
                     Text("Privacy")
+                } footer: {
+                    Text("Cookie banners are answered with “reject” / “only necessary” where the site offers it; otherwise the banner is hidden.")
                 }
 
                 Section {

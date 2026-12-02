@@ -279,48 +279,142 @@
   }
 
   // ------------------------------------------------------------------ reader view
+  let readerPrefs = { theme: 'auto', font: 'serif', size: 19, width: 'normal' };
+  const READER_CSS = `
+    .wrap{--bg:#fbfaf7;--fg:#1d1d1f;--muted:#6c757d;--link:#1c5dbf;--rule:#d9d4c7;--font:'Iowan Old Style','Palatino',Georgia,serif;--w:680px;
+          position:fixed;inset:0;overflow:auto;-webkit-overflow-scrolling:touch;background:var(--bg);color:var(--fg);
+          font-family:var(--font);font-size:var(--size,19px);line-height:1.65;-webkit-text-size-adjust:100%}
+    .wrap.f-sans{--font:-apple-system,system-ui,'Helvetica Neue',Arial,sans-serif}
+    .wrap.f-rounded{--font:ui-rounded,'SF Pro Rounded',-apple-system,system-ui,sans-serif}
+    .wrap.w-narrow{--w:560px} .wrap.w-wide{--w:880px}
+    .wrap.t-light{--bg:#fff;--fg:#1d1d1f;--muted:#6e6e73;--link:#0a66c2;--rule:#e5e5ea}
+    .wrap.t-sepia{--bg:#f6efe2;--fg:#4a3b2a;--muted:#8a7560;--link:#a0522d;--rule:#dccbb0}
+    .wrap.t-dark{--bg:#1c1c1e;--fg:#e5e5ea;--muted:#a1a1aa;--link:#7cc4ff;--rule:#3a3a3c}
+    .wrap.t-black{--bg:#000;--fg:#d1d1d6;--muted:#8e8e93;--link:#7cc4ff;--rule:#2c2c2e}
+    @media (prefers-color-scheme: dark){.wrap.t-auto{--bg:#16181d;--fg:#e9ecef;--muted:#adb5bd;--link:#7cc4ff;--rule:#34373d}}
+    article{max-width:var(--w);margin:0 auto;padding:28px 22px 140px}
+    h1{font-size:1.7em;line-height:1.18;margin:0 0 .4em;letter-spacing:-.01em}
+    h2,h3{line-height:1.25} .meta{font:14px -apple-system,system-ui,sans-serif;color:var(--muted);margin-bottom:2em}
+    img,video,figure{max-width:100%;height:auto;border-radius:6px} figure{margin:1.6em 0} figcaption{font-size:.72em;color:var(--muted);line-height:1.4}
+    a{color:var(--link)} blockquote{border-left:3px solid var(--rule);margin:1.2em 0;padding-left:1em;color:var(--muted)}
+    pre{white-space:pre-wrap} table{border-collapse:collapse} td,th{border:1px solid var(--rule);padding:4px} hr{border:0;border-top:1px solid var(--rule)}`;
+
+  const wrapClass = p => `wrap t-${p.theme} f-${p.font} w-${p.width}`;
+  function applyPrefs(wrap, p = readerPrefs) {
+    wrap.className = wrapClass(p);
+    wrap.style.setProperty('--size', `${p.size}px`);
+  }
+  function loadPrefs() {
+    return send({ type: 'GET_SETTINGS' }).then(s => { if (s && s.reader) readerPrefs = { ...readerPrefs, ...s.reader }; return readerPrefs; });
+  }
+  const ICON = {
+    close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    listen: '<svg viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="7" rx="1.5"/><rect x="17" y="14" width="4" height="7" rx="1.5"/></svg>',
+    later: '<svg viewBox="0 0 24 24"><circle cx="6.5" cy="15" r="3.5"/><circle cx="17.5" cy="15" r="3.5"/><path d="M10 15h4M3 15l2-8h2M21 15l-2-8h-2"/></svg>',
+    save: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>'
+  };
+
   let readerHost = null, savedOverflow = '', addedViewport = null;
   function openReader(c) {
     closeReader();
     const url = location.href;
     const content = sanitize(c.html, url);
-    const labels = { page: 'this page’s own HTML', 'page-data': 'data embedded in this page', clean: 'a fresh cookie-less fetch',
-                     'clean-data': 'data in a fresh cookie-less fetch', reload: 'a reload with paywall scripts blocked' };
+    const labels = { page: 'this page', 'page-data': 'data in this page', clean: 'a cookie-less copy',
+                     'clean-data': 'data in a cookie-less copy', reload: 'a clean reload' };
     readerHost = document.createElement('div');
     readerHost.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147483646;';
     const root = readerHost.attachShadow({ mode: 'open' });
     root.innerHTML = `
       <style>
         :host{all:initial}
-        .wrap{position:fixed;inset:0;overflow:auto;background:#fbfaf7;color:#1d1d1f;font:19px/1.65 Georgia,'Iowan Old Style',serif}
-        .bar{position:sticky;top:0;display:flex;gap:8px;align-items:center;padding:10px 16px;background:#1f2a44;color:#fff;
-             font:13px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;z-index:1}
-        .bar .src{flex:1;opacity:.85} .bar button{font:inherit;border:0;border-radius:6px;padding:6px 10px;cursor:pointer;background:#33415f;color:#fff}
-        .bar button.go{background:#ff922b;color:#1f2a44;font-weight:600}
-        article{max-width:700px;margin:0 auto;padding:32px 20px 80px}
-        h1{font-size:2em;line-height:1.2;margin:0 0 .3em} .meta{font:14px system-ui,sans-serif;color:#6c757d;margin-bottom:2em}
-        img,video,figure{max-width:100%;height:auto} figure{margin:1.5em 0} figcaption{font-size:.75em;color:#6c757d}
-        a{color:#1c5dbf} blockquote{border-left:3px solid #ced4da;margin:1em 0;padding-left:1em;color:#495057}
-        pre{white-space:pre-wrap} table{border-collapse:collapse} td,th{border:1px solid #dee2e6;padding:4px}
-        @media (prefers-color-scheme: dark){.wrap{background:#16181d;color:#e9ecef} a{color:#74c0fc} .meta,figcaption{color:#adb5bd}}
+        ${READER_CSS}
+        .bar{position:sticky;top:0;display:flex;gap:6px;align-items:center;padding:8px 10px;background:rgba(31,42,68,.96);color:#fff;
+             -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);font:13px -apple-system,system-ui,sans-serif;z-index:2}
+        .bar .src{flex:1;min-width:0;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+        .bar button{font:600 15px -apple-system,system-ui,sans-serif;border:0;border-radius:9px;height:34px;min-width:34px;padding:0 8px;cursor:pointer;
+                    background:rgba(255,255,255,.12);color:#fff;display:inline-flex;align-items:center;justify-content:center;gap:4px}
+        .bar button.go{background:#ff922b;color:#1f2a44}
+        .bar button.on{background:#ff922b;color:#1f2a44}
+        .bar svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+        .panel{position:fixed;top:54px;right:10px;width:288px;max-width:calc(100vw - 20px);box-sizing:border-box;padding:14px;border-radius:16px;
+               background:#fff;color:#1d1d1f;box-shadow:0 12px 40px rgba(0,0,0,.25);font:14px -apple-system,system-ui,sans-serif;z-index:3;display:none}
+        .panel.open{display:block}
+        .panel .row{display:flex;gap:8px;align-items:center;margin:0 0 12px} .panel .row:last-child{margin:0}
+        .panel .seg{flex:1;display:flex;background:#f2f2f7;border-radius:10px;padding:2px}
+        .panel .seg button{flex:1;border:0;background:transparent;border-radius:8px;height:32px;font:inherit;color:inherit;cursor:pointer}
+        .panel .seg button.sel{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15);font-weight:600}
+        .panel .size{flex:1;text-align:center;font-weight:600}
+        .panel .sw{width:38px;height:38px;border-radius:50%;border:1px solid rgba(0,0,0,.15);cursor:pointer;padding:0;position:relative}
+        .panel .sw.sel{box-shadow:0 0 0 3px #ff922b}
+        .panel .sw span{font:600 15px Georgia,serif}
+        .f-serif-l{font-family:Georgia,serif} .f-sans-l{font-family:-apple-system,system-ui,sans-serif} .f-rounded-l{font-family:ui-rounded,-apple-system,sans-serif}
+        @media (prefers-color-scheme: dark){.panel{background:#2c2c2e;color:#f2f2f7}.panel .seg{background:#1c1c1e}.panel .seg button.sel{background:#48484a}}
       </style>
-      <div class="wrap">
+      <div class="${wrapClass(readerPrefs)}" style="--size:${readerPrefs.size}px">
         <div class="bar">
+          <button id="close" title="Show original">${ICON.close}</button>
           <span class="src"></span>
-          <button id="smaller" title="Smaller text">A−</button><button id="bigger" title="Bigger text">A+</button>
-          <button id="save" class="go">Save snapshot</button><button id="close">Show original ✕</button>
+          <button id="aa" title="Text and theme">Aa</button>
+          <button id="listen" title="Listen">${ICON.listen}</button>
+          <button id="later" title="Read later">${ICON.later}</button>
+          <button id="save" class="go" title="Save snapshot">${ICON.save}</button>
+        </div>
+        <div class="panel" id="panel">
+          <div class="row"><button class="sw" id="smaller" style="background:transparent;border-radius:10px;width:52px">A−</button>
+            <span class="size" id="sizeLabel"></span>
+            <button class="sw" id="bigger" style="background:transparent;border-radius:10px;width:52px;font-size:19px">A+</button></div>
+          <div class="row" id="themes" style="justify-content:space-between">
+            <button class="sw" data-theme="auto" title="Match system" style="background:linear-gradient(135deg,#fbfaf7 50%,#16181d 50%)"></button>
+            <button class="sw" data-theme="light" title="Light" style="background:#fff"></button>
+            <button class="sw" data-theme="sepia" title="Sepia" style="background:#f6efe2"></button>
+            <button class="sw" data-theme="dark" title="Dark" style="background:#1c1c1e"></button>
+            <button class="sw" data-theme="black" title="Black" style="background:#000"></button>
+          </div>
+          <div class="row"><div class="seg" id="fonts">
+            <button data-font="serif" class="f-serif-l">Serif</button><button data-font="sans" class="f-sans-l">Sans</button><button data-font="rounded" class="f-rounded-l">Rounded</button>
+          </div></div>
+          <div class="row"><div class="seg" id="widths">
+            <button data-width="narrow">Narrow</button><button data-width="normal">Normal</button><button data-width="wide">Wide</button>
+          </div></div>
         </div>
         <article><h1></h1><div class="meta"></div><div class="body">${content}</div></article>
       </div>`;
     root.querySelector('h1').textContent = c.title || document.title;
     root.querySelector('.meta').textContent = [c.byline, c.siteName || location.hostname, c.published && new Date(c.published).toLocaleDateString()].filter(Boolean).join(' · ');
-    root.querySelector('.src').textContent = `Recovered from ${labels[c.source] || c.source} · ${Math.round(c.length / 5)} words`;
-    let size = 19;
+    const words = Math.round(c.length / 5.5);
+    root.querySelector('.src').textContent = `From ${labels[c.source] || c.source} · ${Math.max(1, Math.round(words / 220))} min read`;
     const wrap = root.querySelector('.wrap');
-    root.getElementById('smaller').onclick = () => { size = Math.max(14, size - 1); wrap.style.fontSize = size + 'px'; };
-    root.getElementById('bigger').onclick = () => { size = Math.min(28, size + 1); wrap.style.fontSize = size + 'px'; };
+    const panel = root.getElementById('panel');
+
+    const refresh = () => {
+      applyPrefs(wrap);
+      root.getElementById('sizeLabel').textContent = `${readerPrefs.size} pt`;
+      root.querySelectorAll('[data-theme]').forEach(b => b.classList.toggle('sel', b.dataset.theme === readerPrefs.theme));
+      root.querySelectorAll('[data-font]').forEach(b => b.classList.toggle('sel', b.dataset.font === readerPrefs.font));
+      root.querySelectorAll('[data-width]').forEach(b => b.classList.toggle('sel', b.dataset.width === readerPrefs.width));
+      root.getElementById('aa').classList.toggle('on', panel.classList.contains('open'));
+    };
+    const change = patch => {
+      readerPrefs = { ...readerPrefs, ...patch };
+      refresh();
+      send({ type: 'SAVE_READER_PREFS', prefs: readerPrefs });
+    };
+    root.getElementById('aa').onclick = e => { e.stopPropagation(); panel.classList.toggle('open'); refresh(); };
+    wrap.addEventListener('click', e => { if (!panel.contains(e.target) && e.target.id !== 'aa' && panel.classList.contains('open')) { panel.classList.remove('open'); refresh(); } });
+    root.getElementById('smaller').onclick = () => change({ size: Math.max(13, readerPrefs.size - 1) });
+    root.getElementById('bigger').onclick = () => change({ size: Math.min(32, readerPrefs.size + 1) });
+    root.querySelectorAll('[data-theme]').forEach(b => { b.onclick = () => change({ theme: b.dataset.theme }); });
+    root.querySelectorAll('[data-font]').forEach(b => { b.onclick = () => change({ font: b.dataset.font }); });
+    root.querySelectorAll('[data-width]').forEach(b => { b.onclick = () => change({ width: b.dataset.width }); });
     root.getElementById('close').onclick = closeReader;
     root.getElementById('save').onclick = () => saveSnapshot(root, c);
+    root.getElementById('listen').onclick = () => send({ type: 'LISTEN' });
+    root.getElementById('later').onclick = () => {
+      send({ type: 'READ_LATER' });
+      const b = root.getElementById('later'); b.classList.add('on'); b.title = 'Added to Reading List';
+    };
+    refresh();
+    loadPrefs().then(refresh);
     // Pages without a mobile viewport render at 980px wide on phones; give the reader a proper one.
     if (!document.querySelector('meta[name="viewport"]')) {
       addedViewport = document.createElement('meta');
@@ -338,6 +432,89 @@
     readerHost.remove(); readerHost = null;
     if (addedViewport) { addedViewport.remove(); addedViewport = null; }
     document.documentElement.style.overflow = savedOverflow;
+  }
+
+  // ------------------------------------------------------------------ listen / read later
+  const BLOCKS = 'h1,h2,h3,h4,h5,h6,p,li,blockquote,figcaption,pre';
+  function blockTexts(root) {
+    const out = [];
+    root.querySelectorAll(BLOCKS).forEach(el => {
+      const anc = el.parentElement && el.parentElement.closest(BLOCKS);
+      if (anc && root.contains(anc)) return;           // nested inside another block: read once
+      const t = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      if (t.length > 1 && out[out.length - 1] !== t) out.push(t);
+    });
+    return out;
+  }
+
+  function bestLocalCandidate() {
+    if (readerHost && PWR.lastCandidate) return PWR.lastCandidate;
+    const cands = [];
+    const pc = readabilityCandidate(document, location.href, 'page'); if (pc) cands.push(pc);
+    cands.push(...structuredCandidates(document, 'page-data'));
+    cands.sort((a, b) => b.length - a.length);
+    return cands[0] || null;
+  }
+
+  // Text for "Listen to Page", split into paragraphs.
+  function listenText() {
+    const c = bestLocalCandidate();
+    let paragraphs = [];
+    if (c && c.html) paragraphs = blockTexts(new DOMParser().parseFromString(`<body>${c.html}</body>`, 'text/html').body);
+    if (paragraphs.join(' ').length < 200) {
+      const root = document.querySelector('article, [itemprop="articleBody"], main') || document.body;
+      paragraphs = blockTexts(root);
+      if (paragraphs.join(' ').length < 200) paragraphs = (document.body.innerText || '').split(/\n+/).map(x => x.trim()).filter(x => x.length > 1);
+    }
+    const title = ((c && c.title) || document.title || '').trim();
+    if (title && paragraphs[0] !== title) paragraphs.unshift(title);
+    return { title, lang: (document.documentElement.lang || '').trim(), paragraphs: paragraphs.slice(0, 600) };
+  }
+
+  // Clean, self-contained copy of the article for the Reading List (readable offline).
+  async function readLaterSnapshot() {
+    let c = bestLocalCandidate();
+    if (!(readerHost && PWR.lastCandidate) && /^https?:/.test(location.href) && !document.querySelector('meta[name="obert-saved"]')) {
+      // a paywalled page may not show the whole text: also try a fresh cookie-less copy
+      try {
+        const cf = await cleanFetchDoc(location.href);
+        if (cf) {
+          const more = [readabilityCandidate(cf.doc, cf.url, 'clean'), ...structuredCandidates(cf.doc, 'clean-data')].filter(Boolean);
+          for (const m of more) if (!c || m.length > c.length * 1.15) c = m;
+        }
+      } catch { /* keep what we have */ }
+    }
+    if (!c || c.length < 250) return null;
+    const d = new DOMParser().parseFromString(`<body>${sanitize(c.html, location.href)}</body>`, 'text/html');
+    let budget = 6e6;
+    for (const img of [...d.body.querySelectorAll('img')].slice(0, 14)) {
+      if (!img.src || img.src.startsWith('data:') || budget <= 0) continue;
+      const r = await send({ type: 'FETCH_DATAURL', url: img.src });
+      if (r?.ok && r.dataUrl.length < budget) { img.src = r.dataUrl; budget -= r.dataUrl.length; }
+    }
+    const text = d.body.textContent.replace(/\s+/g, ' ').trim();
+    const words = text ? text.split(' ').length : 0;
+    const firstP = [...d.body.querySelectorAll('p')].map(p => p.textContent.replace(/\s+/g, ' ').trim()).find(t => t.length > 60) || text;
+    const excerpt = firstP.length > 180 ? firstP.slice(0, 177).replace(/\s+\S*$/, '') + '…' : firstP;
+    const title = (c.title || document.title || '').trim();
+    const meta = [c.byline, c.siteName || location.hostname.replace(/^www\./, '')].filter(Boolean).join(' · ');
+    const when = new Date();
+    const p = readerPrefs;
+    const html = `<!doctype html><html lang="${escapeHtml(document.documentElement.lang || '')}"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="obert-saved" content="${when.toISOString()}">
+<title>${escapeHtml(title)}</title><style>${READER_CSS}
+body{margin:0} .wrap{position:static;min-height:100vh}
+.saved{display:flex;gap:10px;align-items:center;max-width:var(--w);margin:0 auto;padding:12px 22px;border-bottom:1px solid var(--rule);
+       font:13px -apple-system,system-ui,sans-serif;color:var(--muted)} .saved a{margin-left:auto;font-weight:600;text-decoration:none;white-space:nowrap}</style></head>
+<body><div class="${wrapClass(p)}" style="--size:${p.size}px"><div class="saved"><span>Saved ${escapeHtml(when.toLocaleDateString())} · ${Math.max(1, Math.round(words / 220))} min read</span>
+<a href="${escapeHtml(location.href)}">Live page →</a></div>
+<article><h1>${escapeHtml(title)}</h1><div class="meta">${escapeHtml(meta)}</div>${d.body.innerHTML}</article></div></body></html>`;
+    return { html, title, excerpt, words };
+  }
+
+  // Saved Reading List copies follow the current reader settings.
+  if (document.querySelector('meta[name="obert-saved"]')) {
+    loadPrefs().then(() => { const w = document.querySelector('.wrap'); if (w) applyPrefs(w); });
   }
 
   // Self-contained .html (images inlined as data: URLs) — your own local "archive" copy.
@@ -438,6 +615,6 @@
     }
   }
 
-  globalThis.PWR = { WALL_SELECTORS, NEGATIVE, unlock, openReader, closeReader, toast, hideToast,
+  globalThis.PWR = { WALL_SELECTORS, NEGATIVE, unlock, openReader, closeReader, toast, hideToast, listenText, readLaterSnapshot,
                      _test: { structuredCandidates, readabilityCandidate, sanitize } };
 })();

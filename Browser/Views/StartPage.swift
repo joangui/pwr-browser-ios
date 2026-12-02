@@ -31,6 +31,7 @@ struct StartPage: View {
     @EnvironmentObject var bookmarks: BookmarkStore
     @EnvironmentObject var history: HistoryStore
     @EnvironmentObject var settings: AppSettings
+    @EnvironmentObject var readingList: ReadingListStore
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 4)
 
     var body: some View {
@@ -65,6 +66,27 @@ struct StartPage: View {
                         LazyVGrid(columns: columns, spacing: 18) {
                             ForEach(top) { e in tile(title: URLInput.bareHost(e.url) ?? e.title, url: e.url) }
                         }
+                    }
+                }
+
+                let toRead = tab.isPrivate ? [] : Array(readingList.unread.prefix(3))
+                if !toRead.isEmpty {
+                    section("Reading List") {
+                        VStack(spacing: 0) {
+                            ForEach(toRead) { item in
+                                Button { tab.openReadingItem(item) } label: { ReadingRow(item: item) }
+                                    .buttonStyle(.plain)
+                                    .padding(.horizontal, 12).padding(.vertical, 6)
+                                    .contextMenu {
+                                        Button { tab.openReadingItem(item, live: true) } label: { Label("Open Live Page", systemImage: "globe") }
+                                        Button { readingList.setRead(item.id, true) } label: { Label("Mark as Read", systemImage: "checkmark.circle") }
+                                        Button(role: .destructive) { readingList.remove(item.id) } label: { Label("Delete", systemImage: "trash") }
+                                    }
+                                if item.id != toRead.last?.id { Divider().padding(.leading, 64) }
+                            }
+                        }
+                        .padding(.vertical, 6)
+                        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
                 }
 

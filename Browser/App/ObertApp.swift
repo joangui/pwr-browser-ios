@@ -7,6 +7,8 @@ struct ObertApp: App {
     @StateObject private var bookmarks = BookmarkStore.shared
     @StateObject private var history = HistoryStore.shared
     @StateObject private var downloads = DownloadManager.shared
+    @StateObject private var readingList = ReadingListStore.shared
+    @StateObject private var speech = SpeechPlayer.shared
 
     var body: some Scene {
         WindowGroup {
@@ -16,6 +18,8 @@ struct ObertApp: App {
                 .environmentObject(bookmarks)
                 .environmentObject(history)
                 .environmentObject(downloads)
+                .environmentObject(readingList)
+                .environmentObject(speech)
                 .onOpenURL { url in tabs.handleIncoming(url) }
         }
     }
