@@ -43,6 +43,9 @@ final class ClipboardWatcher: ObservableObject {
         if let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue),
            let match = detector.firstMatch(in: t, range: NSRange(t.startIndex..., in: t)),
            let url = match.url, let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" {
+            // "lavanguardia.com" without a scheme: iOS assumes http, but sites are https
+            if let r = Range(match.range, in: t), !t[r].lowercased().hasPrefix("http"),
+               let secure = URL(string: "https://" + t[r]) { return secure }
             return url
         }
         if !t.isEmpty, !t.contains(" "), URLInput.looksLikeHost(t) { return URL(string: "https://" + t) }
