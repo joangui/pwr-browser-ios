@@ -189,7 +189,12 @@
     guard = new MutationObserver(() => {
       if (pending || runs > 25) return;
       pending = true;
-      setTimeout(() => { pending = false; runs++; try { unlockInPlace(); } catch { /* ignore */ } }, 700);
+      setTimeout(() => {
+        pending = false;
+        if (readerHost) return;          // the reader is showing the text: leave the page alone
+        runs++;
+        try { unlockInPlace(); } catch { /* ignore */ }
+      }, 700);
     });
     guard.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
     setTimeout(() => { if (guard) { guard.disconnect(); guard = null; } }, ms);
@@ -543,6 +548,46 @@
     return { title, lang: (document.documentElement.lang || '').trim(), paragraphs: paragraphs.slice(0, 600) };
   }
 
+  // Context for the AI assistant: what the user is looking at.
+  function aiContext(max = 24000) {
+    const t = listenText();
+    const text = t.paragraphs.join('\n\n');
+    let selection = '';
+    try { selection = String(window.getSelection() || ''); } catch { /* ignore */ }
+    if (!selection && readerHost) {
+      try { selection = String(readerHost.shadowRoot.getSelection ? readerHost.shadowRoot.getSelection() : ''); } catch { /* ignore */ }
+    }
+    return { title: t.title || document.title, url: location.href, lang: t.lang, selection: selection.slice(0, 4000),
+             text: text.slice(0, max), truncated: text.length > max, characters: text.length,
+             readerOpen: !!readerHost };
+  }
+
+  // Scrolls to a quoted passage and highlights it (page or open reader).
+  function highlightText(q) {
+    q = (q || '').replace(/\s+/g, ' ').trim();
+    if (!q) return false;
+    const root = (readerHost && readerHost.shadowRoot && readerHost.shadowRoot.querySelector('article')) || document.body;
+    for (const needle of [q, q.slice(0, 80), q.slice(0, 40)]) {
+      if (needle.length < 4) continue;
+      const lower = needle.toLowerCase();
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        const start = node.nodeValue.replace(/\s/g, ' ').toLowerCase().indexOf(lower);
+        if (start < 0) continue;
+        const range = document.createRange();
+        range.setStart(node, start);
+        range.setEnd(node, Math.min(node.nodeValue.length, start + needle.length));
+        const mark = document.createElement('mark');
+        mark.style.cssText = 'background:#ffd43b;color:inherit;border-radius:3px;padding:0 2px;box-shadow:0 0 0 3px rgba(255,146,43,.35)';
+        try { range.surroundContents(mark); } catch { continue; }
+        mark.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return true;
+      }
+    }
+    return false;
+  }
+
   // Clean, self-contained copy of the article for the Reading List (readable offline).
   async function readLaterSnapshot() {
     let c = bestLocalCandidate();
@@ -697,5 +742,6 @@ body{margin:0} .wrap{position:static;min-height:100vh}
   }
 
   globalThis.PWR = { WALL_SELECTORS, WALL_TEXT, NEGATIVE, unlock, openReader, closeReader, toast, hideToast, listenText, readLaterSnapshot,
+                     aiContext, highlightText,
                      _test: { structuredCandidates, readabilityCandidate, sanitize } };
 })();

@@ -10,6 +10,7 @@ struct ObertApp: App {
     @StateObject private var readingList = ReadingListStore.shared
     @StateObject private var speech = SpeechPlayer.shared
     @StateObject private var updates = UpdateChecker.shared
+    @StateObject private var clipboard = ClipboardWatcher.shared
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
@@ -23,10 +24,12 @@ struct ObertApp: App {
                 .environmentObject(readingList)
                 .environmentObject(speech)
                 .environmentObject(updates)
+                .environmentObject(clipboard)
                 .onOpenURL { url in tabs.handleIncoming(url) }
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { updates.checkIfNeeded() }
+                    if phase == .active { updates.checkIfNeeded(); clipboard.check() }
                 }
+                .task { updates.checkIfNeeded(); clipboard.check() }
         }
     }
 }

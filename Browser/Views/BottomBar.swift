@@ -22,6 +22,9 @@ struct BottomBar: View {
                 Spacer()
                 shareButton
                 Spacer()
+                barButton("sparkles", enabled: true) { sheet = .ai }
+                    .accessibilityLabel("AI Assistant")
+                Spacer()
                 barButton("book", enabled: true) { sheet = .bookmarks }
                     .contextMenu {
                         Button { sheet = .addBookmark } label: { Label("Add Bookmark", systemImage: "plus") }
@@ -53,7 +56,7 @@ struct BottomBar: View {
         Menu {
             if let url = tab.url, !tab.showsStartPage {
                 Button { ShareSheet.present([url]) } label: { Label("Share…", systemImage: "square.and.arrow.up") }
-                Button { UIPasteboard.general.url = url } label: { Label("Copy Link", systemImage: "doc.on.doc") }
+                Button { ClipboardWatcher.copy(url) } label: { Label("Copy Link", systemImage: "doc.on.doc") }
                 Button { sheet = .addBookmark } label: { Label("Add Bookmark", systemImage: "book") }
                 if readingList.contains(url) {
                     Button { readingList.remove(url: url) } label: { Label("Remove from Reading List", systemImage: "eyeglasses") }
@@ -162,7 +165,7 @@ struct AddressPill: View {
     @ViewBuilder private var addressMenu: some View {
         Section {
             if let url = tab.url, !tab.showsStartPage {
-                Button { UIPasteboard.general.url = url; Haptics.success() } label: { Label("Copy", systemImage: "doc.on.doc") }
+                Button { ClipboardWatcher.copy(url); Haptics.success() } label: { Label("Copy", systemImage: "doc.on.doc") }
             }
             if UIPasteboard.general.hasStrings || UIPasteboard.general.hasURLs {
                 Button {

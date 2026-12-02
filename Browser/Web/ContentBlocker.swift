@@ -72,6 +72,14 @@ final class ContentBlocker {
         loadNext(entries[...])
     }
 
+    /// Runs `work` once the lists are ready, or after `timeout` seconds, whichever comes first.
+    func whenReady(timeout: TimeInterval, _ work: @escaping () -> Void) {
+        if isReady { work(); return }
+        let once = OnceBox(work)
+        prepare { once.fire() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { once.fire() }
+    }
+
     private func loadNext(_ rest: ArraySlice<Entry>) {
         guard let entry = rest.first else {
             isReady = true
@@ -175,5 +183,16 @@ final class ContentBlocker {
             if let list { self?.cleanLists[key] = list }
             completion(list)
         }
+    }
+}
+
+/// Calls its closure at most once.
+final class OnceBox {
+    private var work: (() -> Void)?
+    init(_ work: @escaping () -> Void) { self.work = work }
+    func fire() {
+        guard let w = work else { return }
+        work = nil
+        w()
     }
 }

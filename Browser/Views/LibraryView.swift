@@ -78,7 +78,7 @@ struct FolderView: View {
                     }
                     .contextMenu {
                         Button { onOpen(url, true) } label: { Label("Open in New Tab", systemImage: "plus.square.on.square") }
-                        Button { UIPasteboard.general.url = url } label: { Label("Copy Link", systemImage: "doc.on.doc") }
+                        Button { ClipboardWatcher.copy(url) } label: { Label("Copy Link", systemImage: "doc.on.doc") }
                         Button { editing = item } label: { Label("Edit", systemImage: "pencil") }
                         Button(role: .destructive) { bookmarks.remove(item.id) } label: { Label("Delete", systemImage: "trash") }
                     }
@@ -244,7 +244,7 @@ struct HistoryListView: View {
                         .swipeActions { Button(role: .destructive) { history.remove([e.id]) } label: { Label("Delete", systemImage: "trash") } }
                         .contextMenu {
                             Button { onOpen(e.url, true) } label: { Label("Open in New Tab", systemImage: "plus.square.on.square") }
-                            Button { UIPasteboard.general.url = e.url } label: { Label("Copy Link", systemImage: "doc.on.doc") }
+                            Button { ClipboardWatcher.copy(e.url) } label: { Label("Copy Link", systemImage: "doc.on.doc") }
                             Button { BookmarkStore.shared.addLink(title: e.title, url: e.url) } label: { Label("Add to Bookmarks", systemImage: "book") }
                         }
                     }

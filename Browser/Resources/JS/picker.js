@@ -63,22 +63,47 @@
     bar.querySelector('.hint').style.display = 'none';
   }
 
-  function onTap(e) {
-    if (ui && e.composedPath().includes(ui)) return;
-    e.preventDefault();
-    e.stopPropagation();
-    e.stopImmediatePropagation();
-    if (e.type !== 'click') return;
-    const el = document.elementFromPoint(e.clientX, e.clientY);
-    if (!el || el === document.documentElement || el === document.body) return;
+  // iOS only sends "click" for elements it considers clickable, so taps are read from the touch
+  // events themselves (a tap = a touch that didn't move); scrolling keeps working.
+  let touchStart = null, lastTouchPick = 0;
+  function pick(x, y) {
+    const el = document.elementFromPoint(x, y);
+    if (!el || el === document.documentElement || el === document.body || (ui && ui.contains(el))) return;
     history = [];
     target = suggest(el);
     place();
   }
-
+  function onTouchStart(e) {
+    if (ui && e.composedPath().includes(ui)) return;
+    const t = e.touches[0];
+    touchStart = t ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
+  }
+  function onTouchEnd(e) {
+    if (ui && e.composedPath().includes(ui)) return;
+    const t = e.changedTouches[0];
+    if (!touchStart || !t) return;
+    const moved = Math.hypot(t.clientX - touchStart.x, t.clientY - touchStart.y);
+    touchStart = null;
+    if (moved > 10) return;              // that was a scroll
+    e.preventDefault();                  // no click → links and buttons don't fire
+    e.stopPropagation();
+    lastTouchPick = Date.now();
+    pick(t.clientX, t.clientY);
+  }
+  // mouse / pointer devices, and swallowing any click that still gets through
+  function onClick(e) {
+    if (ui && e.composedPath().includes(ui)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.stopImmediatePropagation();
+    // trackpad / mouse clicks pick too; a click right after a handled tap is the same tap
+    if (e.type === 'click' && Date.now() - lastTouchPick > 800) pick(e.clientX, e.clientY);
+  }
   function stop() {
-    ['click', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend'].forEach(t =>
-      document.removeEventListener(t, onTap, true));
+    document.removeEventListener('touchstart', onTouchStart, true);
+    document.removeEventListener('touchend', onTouchEnd, true);
+    ['click', 'mousedown', 'mouseup'].forEach(t => document.removeEventListener(t, onClick, true));
+    const cur = document.getElementById('obert-picker-cursor'); if (cur) cur.remove();
     window.removeEventListener('scroll', place, true);
     if (ui) ui.remove();
     ui = box = bar = target = null;
@@ -138,8 +163,13 @@
       if (history.length) { target = history.pop(); place(); }
     };
     document.documentElement.appendChild(ui);
-    ['click', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend'].forEach(t =>
-      document.addEventListener(t, onTap, { capture: true, passive: false }));
+    document.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
+    document.addEventListener('touchend', onTouchEnd, { capture: true, passive: false });
+    ['click', 'mousedown', 'mouseup'].forEach(t => document.addEventListener(t, onClick, { capture: true, passive: false }));
+    // makes every element "clickable" for iOS while picking
+    const cur = document.createElement('style'); cur.id = 'obert-picker-cursor';
+    cur.textContent = 'body *{cursor:pointer!important}';
+    (document.head || document.documentElement).appendChild(cur);
     window.addEventListener('scroll', place, true);
   }
 

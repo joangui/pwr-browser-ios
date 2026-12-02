@@ -152,3 +152,37 @@ final class UpdateCheckerTests: XCTestCase {
         XCTAssertEqual(update.notes, "Ad blocking")
     }
 }
+
+final class LinksAndAITests: XCTestCase {
+    func testFindsLinkInSharedText() {
+        XCTAssertEqual(ClipboardWatcher.firstURL(in: "Mira això 👀 https://www.ara.cat/politica/x.html?utm_source=wa")?.host, "www.ara.cat")
+        XCTAssertEqual(ClipboardWatcher.firstURL(in: "lavanguardia.com")?.absoluteString, "https://lavanguardia.com")
+        XCTAssertNil(ClipboardWatcher.firstURL(in: "just some words"))
+    }
+
+    func testModelFiltersAndDefaults() {
+        let openai = ["gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-luna", "gpt-5.5", "gpt-realtime", "gpt-image-1", "text-embedding-3", "o4-mini"]
+            .filter(AIProvider.chatgpt.isChatModel)
+        XCTAssertFalse(openai.contains("gpt-realtime"))
+        XCTAssertFalse(openai.contains("text-embedding-3"))
+        XCTAssertEqual(AIProvider.chatgpt.defaultModel(from: openai), "gpt-6.1-terra")
+        XCTAssertEqual(AIProvider.claude.defaultModel(from: ["claude-opus-5-5", "claude-sonnet-5-5", "claude-sonnet-4-5", "claude-haiku-5-5"]), "claude-sonnet-5-5")
+        let gem = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-pro-preview", "gemini-3-pro-image-preview"]
+            .filter(AIProvider.gemini.isChatModel)
+        XCTAssertFalse(gem.contains("gemini-3-pro-image-preview"))
+        XCTAssertEqual(AIProvider.gemini.defaultModel(from: gem), "gemini-3.8-flash")
+    }
+
+    @MainActor
+    func testParsesSearchResultsAndText() {
+        let html = """
+        <div class="result"><h2><a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.ara.cat%2Fa.html&amp;rut=x">Títol <b>un</b></a></h2>
+        <a class="result__snippet" href="x">El Govern &amp; el Parlament</a></div>
+        """
+        let r = WebReader.parseResults(html)
+        XCTAssertEqual(r.first?["url"], "https://www.ara.cat/a.html")
+        XCTAssertEqual(r.first?["title"], "Títol un")
+        XCTAssertEqual(r.first?["snippet"], "El Govern & el Parlament")
+        XCTAssertEqual(WebReader.text(fromHTML: "<p>Hola<script>x()</script> m&#243;n</p><p>Adéu</p>"), "Hola món\nAdéu")
+    }
+}
