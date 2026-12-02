@@ -71,6 +71,19 @@
     'cerrar', 'tancar', 'close', 'fermer', 'chiudi', 'schließen', 'dismiss', 'skip', 'saltar', 'omitir'
   ].join('|') + ')$', 'i');
   const PROMO = /suscr[ií]b|subscri[bu]|suscripci|subscripci|abonn|abbona|socio|premium|oferta|offer|newsletter|butllet|bolet[ií]n|notificaci|notifications|descarga la app|download the app|regístrate|registra't|sign up|crea (una|tu) cuenta|crea un compte/i;
+  // Self-promotion boxes ("Suscríbete por 1€", "Hazte premium", "Descarga la app"…), on any site.
+  const CTA = new RegExp('^(' + [
+    'suscr[ií]bete', 'suscr[ií]bete ya', 'suscr[ií]bete ahora', 'suscribirme', 'subscriu-te', 'subscriu-te ara', "subscriure'm",
+    'subscribe', 'subscribe now', 'subscribe today', 'hazte (premium|socio|suscriptor|suscriptora)', 'fes-te (premium|soci|subscriptor|subscriptora)',
+    'ver (las )?ofertas?', 'veure (les )?ofertes', 'aprovecha (la )?oferta', "aprofita l'oferta", 'descubre (la )?oferta', 'consigue (la )?oferta',
+    'quiero (la oferta|suscribirme)', 'vull subscriure.m', 'prueba gratis', 'prova gratis', 'prova-ho gratis', 'empieza gratis', 'comenzar prueba',
+    'get (the )?offer', 'claim (the )?offer', 'start (your )?(free )?trial', 'try (it )?(for )?free', 'see offers?', 'join now', 'become a (member|subscriber)',
+    "abonnez-vous", "je m'abonne", 'abbonati', 'jetzt abonnieren', 'assine( já)?', 'descarga la app', 'descarrega l.app', 'get the app', 'download the app'
+  ].join('|') + ')', 'i');
+  const OFFER = /€|\$\s?\d|£\s?\d|\d\s?(€|euros?)|\b\d+\s?%|\bgratis\b|gratu[ií]t|\bfree\b|oferta|ofertes|\boffer|descuento|descompte|discount|primer mes|primers? mesos|first month|al mes|\/mes|per month|a month|anual|annual|\bpremium\b|black friday|cyber monday|últimos días|darrers dies|last days|app store|google play/i;
+  // Text that means "this is the paywall itself": leave it to the unlock engine.
+  const GATE = /exclusiv[oa]s? para|exclusiu per a|para (seguir|continuar) leyendo|per (seguir|continuar) llegint|to (continue|keep) reading|keep reading|has (alcanzado|agotado|arribat)|you('ve| have) (reached|read)|art[ií]culos? gratuit|articles? gratu[ïi]ts?|free articles?|ya eres suscriptor|ja ets subscriptor|already (a )?subscriber/i;
+
   const PROMO_FRAME = /tinypass|piano\.io|poool|zephr|marfeel|pelcro|laterpay|wallkit/i;
 
   const handled = new WeakSet();
@@ -202,6 +215,59 @@
     }
   }
 
+  function isWall(el) {
+    let sels = globalThis.PWR && PWR.WALL_SELECTORS;
+    if (!sels) return false;
+    if (Array.isArray(sels)) sels = sels.join(',');
+    try { return !!(el.matches(sels) || el.querySelector(sels) || el.closest(sels)); } catch { return false; }
+  }
+
+  // textContent glues "gratis" and the next button together; keep words apart.
+  function spacedText(n) {
+    const out = [], walker = document.createTreeWalker(n, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) out.push(walker.currentNode.nodeValue);
+    return out.join(' ').replace(/\s+/g, ' ').trim();
+  }
+
+  // The smallest box around a call-to-action that reads like an offer and nothing else.
+  function promoBox(btn) {
+    let n = btn.parentElement, depth = 0;
+    while (n && n !== document.body && n !== document.documentElement && depth++ < 8) {
+      if (n.closest('header, nav, [role="banner"], [role="navigation"], [role="menu"], footer [role="navigation"]')) return null;
+      if ((n.textContent || '').length > 900) return null;
+      const text = spacedText(n);
+      if (OFFER.test(text)) {
+        if (GATE.test(text) || isWall(n)) return null;
+        if (n.querySelectorAll('a[href], button').length > 6) return null;
+        const longParas = [...n.querySelectorAll('p')].filter(p => p.textContent.length > 220).length;
+        if (longParas > 1 || n.querySelector('article, main, h1')) return null;
+        return n;
+      }
+      n = n.parentElement;
+    }
+    return null;
+  }
+
+  // Offer boxes and banners, floating or inside the page, with or without a close button.
+  function handlePromos() {
+    // on the site's own subscription / account pages the offers are the content
+    if (/suscri|subscri|abonn|abbona|premium|oferta|offer|checkout|pricing|planes|plans|cuenta|compte|account|login|registro|registre|signup/i.test(location.pathname)) return;
+    for (const el of query(document, CLICKABLE)) {
+      if (handled.has(el)) continue;
+      const raw = el.tagName === 'INPUT' ? el.value : el.textContent;
+      if (!raw || raw.length > 60 || !CTA.test(norm(raw))) continue;
+      handled.add(el);
+      if (!visible(el)) continue;
+      const box = promoBox(el);
+      if (!box || handled.has(box)) continue;
+      handled.add(box);
+      const floating = ['fixed', 'sticky'].includes(getComputedStyle(box).position) || !!overlayAncestor(box);
+      box.style.setProperty('display', 'none', 'important');
+      if (floating) unlockScroll();
+      done('offer');
+    }
+  }
+
   // Elements the user hid with "Hide an Element…" on this site.
   function applyHidden(selectors) {
     if (!selectors || !selectors.length) return;
@@ -217,7 +283,7 @@
       if (inFrame) handleFrame();
       else {
         if (enabled) { handleKnown(); handleGeneric(); }
-        if (nags) handleNags();
+        if (nags) { handleNags(); handlePromos(); }
       }
     } catch { /* never break the page */ }
   }
@@ -253,5 +319,5 @@
     start();
   }
 
-  globalThis.__obertCookieTest = { REJECT, DISMISS, PROMO, norm, labelOf };
+  globalThis.__obertCookieTest = { REJECT, DISMISS, PROMO, CTA, OFFER, GATE, norm, labelOf, promoBox };
 })();
