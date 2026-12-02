@@ -105,6 +105,16 @@ final class AppSettings: ObservableObject {
     @Published var blockAds: Bool {
         didSet { d.set(blockAds, forKey: "blockAds"); ContentBlocker.shared.settingsChanged() }
     }
+    @Published var blockTrackers: Bool {
+        didSet { d.set(blockTrackers, forKey: "blockTrackers"); ContentBlocker.shared.settingsChanged() }
+    }
+    @Published var hideAnnoyances: Bool {
+        didSet { d.set(hideAnnoyances, forKey: "hideAnnoyances"); ContentBlocker.shared.settingsChanged() }
+    }
+    /// Sites where nothing is blocked (when a site breaks with blocking on).
+    @Published var blockingDisabledSites: [String] {
+        didSet { d.set(blockingDisabledSites, forKey: "blockingDisabledSites"); ContentBlocker.shared.settingsChanged() }
+    }
     @Published var paywallMode: PaywallMode { didSet { d.set(paywallMode.rawValue, forKey: "paywallMode") } }
     @Published var countdown: Int { didSet { d.set(countdown, forKey: "countdown") } }
     @Published var cleanFetch: Bool { didSet { d.set(cleanFetch, forKey: "cleanFetch") } }
@@ -123,6 +133,9 @@ final class AppSettings: ObservableObject {
         searchSuggestions = d.object(forKey: "searchSuggestions") as? Bool ?? true
         restoreTabs = d.object(forKey: "restoreTabs") as? Bool ?? true
         blockAds = d.object(forKey: "blockAds") as? Bool ?? true
+        blockTrackers = d.object(forKey: "blockTrackers") as? Bool ?? true
+        hideAnnoyances = d.object(forKey: "hideAnnoyances") as? Bool ?? true
+        blockingDisabledSites = d.stringArray(forKey: "blockingDisabledSites") ?? []
         paywallMode = PaywallMode(rawValue: d.string(forKey: "paywallMode") ?? "") ?? .auto
         countdown = d.object(forKey: "countdown") as? Int ?? 2
         cleanFetch = d.object(forKey: "cleanFetch") as? Bool ?? true
@@ -150,6 +163,20 @@ final class AppSettings: ObservableObject {
     func isExcluded(_ url: URL?) -> Bool {
         guard let host = URLInput.bareHost(url) else { return false }
         return excludedSites.contains { ex in host == ex || host.hasSuffix("." + ex) }
+    }
+
+    func isBlockingDisabled(_ url: URL?) -> Bool {
+        guard let host = URLInput.bareHost(url) else { return false }
+        return blockingDisabledSites.contains { ex in host == ex || host.hasSuffix("." + ex) }
+    }
+
+    func toggleBlocking(_ url: URL?) {
+        guard let host = URLInput.bareHost(url) else { return }
+        if let i = blockingDisabledSites.firstIndex(where: { host == $0 || host.hasSuffix("." + $0) }) {
+            blockingDisabledSites.remove(at: i)
+        } else {
+            blockingDisabledSites.append(host)
+        }
     }
 
     func toggleExcluded(_ url: URL?) {

@@ -1,0 +1,44 @@
+name: Update ad blocking lists
+
+# Every Monday: rebuild the content blockers from the latest EasyList / EasyPrivacy /
+# EasyList Spanish / Fanboy lists. If anything changed, commit and build a new IPA.
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download filter lists
+        run: |
+          git clone --depth 1 https://github.com/easylist/easylist /tmp/easylist
+          git clone --depth 1 https://github.com/easylist/easylistspanish /tmp/easylistspanish
+
+      - name: Convert to WebKit rules
+        run: |
+          python3 -m pip install --user --break-system-packages soupsieve || python3 -m pip install --user soupsieve
+          python3 Tools/blocklists/build.py /tmp/easylist /tmp/easylistspanish Browser/Resources/Blocklists
+          python3 Tools/blocklists/validate.py Browser/Resources/Blocklists
+
+      - name: Commit and rebuild the app if the lists changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- Browser/Resources/Blocklists ':(exclude)Browser/Resources/Blocklists/manifest.json'; then
+            echo "Lists unchanged"; exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Browser/Resources/Blocklists
+          git commit -m "Update ad blocking lists ($(date -u +%Y-%m-%d))"
+          git push
+          # pushes made with GITHUB_TOKEN don't trigger other workflows, so start the build explicitly
+          gh workflow run build.yml --ref main

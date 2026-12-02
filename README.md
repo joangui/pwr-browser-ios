@@ -10,7 +10,8 @@ A native iPhone browser written in SwiftUI on Apple's WebKit engine (the only en
   - can remove the overlay, read the full text from data built into the page, fetch a fresh copy without cookies, or as a last resort reload with paywall scripts blocked and cookies removed;
   - shows the result in a clean reader view, which you can save as a standalone `.html` snapshot;
   - lets you list sites to leave alone (sites you subscribe to).
-- **Ad and tracker blocking:** built-in WebKit content rules that you can turn off.
+- **Ads, trackers and pop-ups blocked by default:** EasyList, EasyList Spanish, EasyPrivacy and Fanboy's newsletter / notification / social lists, converted to WebKit content rules by `Tools/blocklists/build.py` (~125k rules). Each group can be turned off in Settings, or blocking turned off per site from the Aa menu. A weekly workflow (`blocklists.yml`) refreshes the lists and rebuilds the app.
+- **Cookie banners:** answered with "reject" / "only necessary", or hidden when a site gives no choice.
 - **Reader view, find on page, translate page, desktop/mobile site, page zoom, share, copy link.**
 - **Bookmarks:** folders, favorites on the start page, edit and reorder. **Import from and export to Chrome** in Chrome's own bookmarks file format.
 - **History:** grouped by day, searchable, clear the last hour, today or everything.

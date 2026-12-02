@@ -26,6 +26,8 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
 
     var cleanFlag: (url: URL, at: Date, prevLen: Int)?
     private var activeCleanList: WKContentRuleList?
+    /// Content-blocker files currently attached to this tab (see ContentBlocker.configure).
+    var appliedBlockers: Set<String> = []
     private var bag = Set<AnyCancellable>()
 
     /// Safari's user agent: sites (and Google sign-in) treat the app like Safari, not an embedded web view.
@@ -53,7 +55,6 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
         c.dataDetectorTypes = [.phoneNumber, .address, .calendarEvent]
         let ucc = WKUserContentController()
         PaywallBridge.install(on: ucc)
-        ContentBlocker.shared.apply(to: ucc)
         c.userContentController = ucc
         return c
     }
@@ -66,6 +67,10 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
 
         webView.navigationDelegate = self
         webView.uiDelegate = self
+        ContentBlocker.shared.prepare { [weak self] in
+            guard let self else { return }
+            ContentBlocker.shared.configure(self, for: self.url)
+        }
         webView.allowsBackForwardNavigationGestures = true
         webView.allowsLinkPreview = true
         webView.isFindInteractionEnabled = true
@@ -263,6 +268,9 @@ extension BrowserTab: WKNavigationDelegate {
             decisionHandler(.allow, preferences); return
         }
         if ["http", "https", "about", "data", "blob", "file", "javascript"].contains(scheme) {
+            if navigationAction.targetFrame?.isMainFrame == true, scheme == "http" || scheme == "https" {
+                ContentBlocker.shared.configure(self, for: url)   // per-site "blocking off" switch
+            }
             if navigationAction.targetFrame?.isMainFrame == true, activeCleanList != nil,
                let host = url.host, host != cleanFlag?.url.host, cleanFlag == nil {
                 removeCleanList()

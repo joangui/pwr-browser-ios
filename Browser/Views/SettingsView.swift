@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @EnvironmentObject var settings: AppSettings
+    @EnvironmentObject var updates: UpdateChecker
     @EnvironmentObject var bookmarks: BookmarkStore
     @EnvironmentObject var history: HistoryStore
     @Environment(\.dismiss) private var dismiss
@@ -58,8 +59,18 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Toggle("Block Ads and Trackers", isOn: $settings.blockAds)
+                    Toggle("Block Ads", isOn: $settings.blockAds)
+                    Toggle("Block Trackers", isOn: $settings.blockTrackers)
+                    Toggle("Hide Pop-ups and Social Widgets", isOn: $settings.hideAnnoyances)
                     Toggle("Dismiss Cookie Banners", isOn: $settings.dismissCookieBanners)
+                    NavigationLink("Blocking Off On (\(settings.blockingDisabledSites.count))") { BlockingOffSitesView() }
+                } header: {
+                    Text("Ads and Banners")
+                } footer: {
+                    Text("Uses EasyList, EasyList Spanish, EasyPrivacy and Fanboy’s pop-up lists (\(ContentBlocker.shared.totalRules.formatted()) rules, updated \(ContentBlocker.shared.listsDate)). If a site doesn’t work, turn blocking off for it from the Aa menu.")
+                }
+
+                Section {
                     Toggle("Reopen Tabs at Launch", isOn: $settings.restoreTabs)
                     Button("Clear History and Website Data…", role: .destructive) { confirmClear = true }
                 } header: {
@@ -79,7 +90,16 @@ struct SettingsView: View {
                 }
 
                 Section("About") {
-                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")
+                    LabeledContent("Version", value: "\(updates.installedVersion) (\(updates.installedBuild))")
+                    if let update = updates.available {
+                        Button {
+                            updates.install(update) { url in TabManager.shared.selected?.load(url); dismiss() }
+                        } label: {
+                            Label("Install Obert \(update.version) with SideStore", systemImage: "arrow.down.app")
+                        }
+                    } else {
+                        Button { Task { await updates.check() } } label: { Label("Check for Updates", systemImage: "arrow.clockwise") }
+                    }
                     LabeledContent("Engine", value: "WebKit")
                 }
             }
@@ -168,6 +188,28 @@ struct ExcludedSitesView: View {
         if s.hasPrefix("www.") { s.removeFirst(4) }
         if !s.isEmpty && !settings.excludedSites.contains(s) { settings.excludedSites.append(s) }
         newSite = ""
+    }
+}
+
+struct BlockingOffSitesView: View {
+    @EnvironmentObject var settings: AppSettings
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(settings.blockingDisabledSites, id: \.self) { Text($0) }
+                    .onDelete { settings.blockingDisabledSites.remove(atOffsets: $0) }
+            } footer: {
+                Text("Ads, trackers and pop-ups aren’t blocked on these sites. Add a site from the Aa menu while you’re on it.")
+            }
+        }
+        .overlay {
+            if settings.blockingDisabledSites.isEmpty {
+                ContentUnavailableView("No Exceptions", systemImage: "checkmark.shield", description: Text("Blocking is on everywhere."))
+            }
+        }
+        .navigationTitle("Blocking Off On")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

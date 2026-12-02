@@ -9,6 +9,8 @@ struct ObertApp: App {
     @StateObject private var downloads = DownloadManager.shared
     @StateObject private var readingList = ReadingListStore.shared
     @StateObject private var speech = SpeechPlayer.shared
+    @StateObject private var updates = UpdateChecker.shared
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
@@ -20,7 +22,11 @@ struct ObertApp: App {
                 .environmentObject(downloads)
                 .environmentObject(readingList)
                 .environmentObject(speech)
+                .environmentObject(updates)
                 .onOpenURL { url in tabs.handleIncoming(url) }
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .active { updates.checkIfNeeded() }
+                }
         }
     }
 }

@@ -1,4 +1,5 @@
 import XCTest
+import WebKit
 import AVFoundation
 @testable import Obert
 
@@ -80,11 +81,29 @@ final class NetscapeBookmarksTests: XCTestCase {
 }
 
 final class ContentBlockerTests: XCTestCase {
-    func testBlocklistIsValidJSON() throws {
-        // Unit tests run hosted inside the app, so Bundle.main is the app bundle.
-        let url = try XCTUnwrap(Bundle.main.url(forResource: "blocklist", withExtension: "json"))
-        let rules = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [[String: Any]]
-        XCTAssertGreaterThan(rules?.count ?? 0, 50)
+    /// Compiles every bundled rule list with WebKit itself, so a list WebKit would reject fails CI
+    /// instead of silently leaving the app without ad blocking.
+    @MainActor
+    func testBlocklistsCompileInWebKit() throws {
+        let entries = ContentBlocker.bundledEntries
+        XCTAssertTrue(Set(["ads", "privacy", "annoyances"]).isSubset(of: Set(entries.map(\.group))))
+        XCTAssertGreaterThan(entries.reduce(0) { $0 + $1.rules }, 50_000)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("rules-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let store = try XCTUnwrap(WKContentRuleListStore(url: dir))
+        for entry in entries {
+            let url = try XCTUnwrap(ContentBlocker.resourceURL(entry.file), "\(entry.file).json missing")
+            let json = try String(contentsOf: url, encoding: .utf8)
+            let done = expectation(description: entry.file)
+            let start = Date()
+            store.compileContentRuleList(forIdentifier: entry.file, encodedContentRuleList: json) { list, error in
+                XCTAssertNil(error, "\(entry.file): \(String(describing: error))")
+                XCTAssertNotNil(list, entry.file)
+                print("compiled \(entry.file) (\(entry.rules) rules) in \(String(format: "%.1f", Date().timeIntervalSince(start)))s")
+                done.fulfill()
+            }
+            wait(for: [done], timeout: 300)
+        }
     }
 
     func testPaywallScriptsAreBundled() {
@@ -117,5 +136,19 @@ final class SpeechRateTests: XCTestCase {
         XCTAssertEqual(rates, rates.sorted())
         XCTAssertEqual(SpeechPlayer.utteranceRate(for: 1), AVSpeechUtteranceDefaultSpeechRate)
         XCTAssertTrue(rates.allSatisfy { $0 >= AVSpeechUtteranceMinimumSpeechRate && $0 <= AVSpeechUtteranceMaximumSpeechRate })
+    }
+}
+
+final class UpdateCheckerTests: XCTestCase {
+    func testParsesSideStoreSource() throws {
+        let json = """
+        {"name":"Obert","apps":[{"bundleIdentifier":"com.joanguisado.obert","versions":[
+          {"version":"1.1.42","buildVersion":"42","localizedDescription":"Ad blocking",
+           "downloadURL":"https://github.com/joangui/pwr-browser-ios/releases/download/latest/Obert.ipa","size":1}]}]}
+        """
+        let update = try XCTUnwrap(UpdateChecker.parse(Data(json.utf8)))
+        XCTAssertEqual(update.build, 42)
+        XCTAssertEqual(update.version, "1.1.42")
+        XCTAssertEqual(update.notes, "Ad blocking")
     }
 }
