@@ -36,6 +36,13 @@ enum URLInput {
         return h.hasPrefix("www.") ? String(h.dropFirst(4)) : h
     }
 
+    /// The whole address without "https://" (Settings › Show Full Website Address).
+    static func full(_ url: URL?) -> String {
+        guard let s = url?.absoluteString else { return "" }
+        for p in ["https://", "http://"] where s.hasPrefix(p) { return String(s.dropFirst(p.count)) }
+        return s
+    }
+
     /// What the address bar shows when not editing.
     static func display(_ url: URL?) -> String {
         guard let url else { return "" }

@@ -186,3 +186,15 @@ final class LinksAndAITests: XCTestCase {
         XCTAssertEqual(WebReader.text(fromHTML: "<p>Hola<script>x()</script> m&#243;n</p><p>Adéu</p>"), "Hola món\nAdéu")
     }
 }
+
+final class SettingsHelpersTests: XCTestCase {
+    func testFullAddress() {
+        XCTAssertEqual(URLInput.full(URL(string: "https://www.ara.cat/politica/x.html?a=1")), "www.ara.cat/politica/x.html?a=1")
+        XCTAssertEqual(URLInput.full(nil), "")
+    }
+
+    func testAutoCloseIntervals() {
+        XCTAssertNil(AutoCloseTabs.never.interval)
+        XCTAssertEqual(AutoCloseTabs.week.interval, 7 * 86_400)
+    }
+}

@@ -96,22 +96,11 @@
     reported = true; stopWatching();
     const res = await send({ type: 'PAYWALL_DETECTED', url: location.href, score: r.score, signals: r.signals });
     if (!res) return;
-    if (res.mode === 'auto') countdown(res.countdown);
+    if (res.mode === 'auto') PWR.unlock();          // straight away, no countdown
     else if (res.mode === 'ask') PWR.toast('Paywall detected on this page.', { sticky: true, actions: [
       { label: 'Unlock', primary: true, onClick: () => { PWR.hideToast(); PWR.unlock(); } },
       { label: '✕', onClick: () => { cancelled = true; PWR.hideToast(); } }
     ] });
-  }
-
-  function countdown(seconds) {
-    if (!seconds) return PWR.unlock();
-    let left = seconds, timer;
-    const render = () => PWR.toast(`Paywall detected — unlocking in ${left}s`, { sticky: true, actions: [
-      { label: 'Now', primary: true, onClick: () => { clearInterval(timer); PWR.unlock(); } },
-      { label: 'Cancel', onClick: () => { clearInterval(timer); cancelled = true; PWR.hideToast(); } }
-    ] });
-    render();
-    timer = setInterval(() => { left--; if (left <= 0) { clearInterval(timer); if (!cancelled) PWR.unlock(); } else render(); }, 1000);
   }
 
   function schedule() { clearTimeout(debounce); debounce = setTimeout(report, 400); if (Date.now() - startedAt > WATCH_MS) stopWatching(); }

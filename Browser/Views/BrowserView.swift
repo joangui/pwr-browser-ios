@@ -55,9 +55,6 @@ struct BrowserView: View {
             case .addBookmark: AddBookmarkView(title: tabs.selected?.title ?? "", url: tabs.selected?.url)
             case .ai:
                 AIPanel()
-                    .presentationDetents([.medium, .large])
-                    .presentationBackgroundInteraction(.enabled(upThrough: .medium))
-                    .presentationDragIndicator(.visible)
             }
         }
         .overlay(alignment: .top) {
@@ -83,6 +80,11 @@ struct BrowserView: View {
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.85), value: tabs.flashMessage?.id)
         .onAppear(perform: handleLaunchArguments)
+        .onChange(of: tabs.requestedSheet) { _, wanted in
+            guard let wanted else { return }
+            sheet = wanted
+            tabs.requestedSheet = nil
+        }
     }
 
     private func open(_ url: URL, newTab: Bool) {
@@ -110,6 +112,11 @@ struct BrowserView: View {
         }
         if args.contains("-showSettings") { sheet = .settings }
         if args.contains("-showBookmarks") { sheet = .bookmarks }
+        if let i = args.firstIndex(of: "-aiAccount"), i + 1 < args.count, let p = AIProvider(rawValue: args[i + 1]) {
+            AIConfig.shared.provider = p
+            AIConfig.shared.setMode(.account, for: p)
+            AIConfig.shared.hasChosen = true
+        }
         if args.contains("-showAI") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { sheet = .ai } }
         if args.contains("-demoReadingList") {
             let demo = [("http://127.0.0.1:8080/jsonld", "The quiet return of the night train"),

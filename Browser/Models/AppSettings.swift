@@ -94,6 +94,33 @@ enum ReaderWidth: String, CaseIterable, Identifiable {
     var label: String { rawValue.capitalized }
 }
 
+enum AutoCloseTabs: String, CaseIterable, Identifiable {
+    case never, day, week, month
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .never: return "Manually"
+        case .day: return "After One Day"
+        case .week: return "After One Week"
+        case .month: return "After One Month"
+        }
+    }
+    var interval: TimeInterval? {
+        switch self {
+        case .never: return nil
+        case .day: return 86_400
+        case .week: return 7 * 86_400
+        case .month: return 30 * 86_400
+        }
+    }
+}
+
+enum MediaAccess: String, CaseIterable, Identifiable {
+    case ask, deny
+    var id: String { rawValue }
+    var label: String { self == .ask ? "Ask" : "Deny" }
+}
+
 @MainActor
 final class AppSettings: ObservableObject {
     static let shared = AppSettings()
@@ -131,6 +158,31 @@ final class AppSettings: ObservableObject {
     @Published var readerSize: Int { didSet { d.set(readerSize, forKey: "readerSize") } }
     @Published var readerWidth: ReaderWidth { didSet { d.set(readerWidth.rawValue, forKey: "readerWidth") } }
     @Published var speechRate: Double { didSet { d.set(speechRate, forKey: "speechRate") } }
+    // General browser settings
+    @Published var homepage: String { didSet { d.set(homepage, forKey: "homepage") } }
+    @Published var newTabsOpenHomepage: Bool { didSet { d.set(newTabsOpenHomepage, forKey: "newTabsOpenHomepage") } }
+    @Published var defaultZoom: Double {
+        didSet {
+            d.set(defaultZoom, forKey: "defaultZoom")
+            TabManager.shared.allTabs.forEach { $0.webView.pageZoom = CGFloat(defaultZoom) }
+        }
+    }
+    @Published var desktopByDefault: Bool { didSet { d.set(desktopByDefault, forKey: "desktopByDefault") } }
+    @Published var blockPopups: Bool { didSet { d.set(blockPopups, forKey: "blockPopups") } }
+    @Published var javaScriptEnabled: Bool { didSet { d.set(javaScriptEnabled, forKey: "javaScriptEnabled") } }
+    @Published var fraudWarning: Bool { didSet { d.set(fraudWarning, forKey: "fraudWarning") } }
+    @Published var showFullAddress: Bool { didSet { d.set(showFullAddress, forKey: "showFullAddress") } }
+    @Published var openLinksInBackground: Bool { didSet { d.set(openLinksInBackground, forKey: "openLinksInBackground") } }
+    @Published var autoCloseTabs: AutoCloseTabs { didSet { d.set(autoCloseTabs.rawValue, forKey: "autoCloseTabs") } }
+    @Published var mediaAccess: MediaAccess { didSet { d.set(mediaAccess.rawValue, forKey: "mediaAccess") } }
+    @Published var showPasswordButton: Bool { didSet { d.set(showPasswordButton, forKey: "showPasswordButton") } }
+
+    /// The homepage as a URL, if one is set.
+    var homepageURL: URL? {
+        let t = homepage.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return nil }
+        return URLInput.resolve(t, engine: searchEngine)
+    }
 
     private init() {
         searchEngine = SearchEngine(rawValue: d.string(forKey: "searchEngine") ?? "") ?? .google
@@ -152,6 +204,18 @@ final class AppSettings: ObservableObject {
         readerSize = d.object(forKey: "readerSize") as? Int ?? 19
         readerWidth = ReaderWidth(rawValue: d.string(forKey: "readerWidth") ?? "") ?? .normal
         speechRate = d.object(forKey: "speechRate") as? Double ?? 1.0
+        homepage = d.string(forKey: "homepage") ?? ""
+        newTabsOpenHomepage = d.bool(forKey: "newTabsOpenHomepage")
+        defaultZoom = d.object(forKey: "defaultZoom") as? Double ?? 1.0
+        desktopByDefault = d.bool(forKey: "desktopByDefault")
+        blockPopups = d.object(forKey: "blockPopups") as? Bool ?? true
+        javaScriptEnabled = d.object(forKey: "javaScriptEnabled") as? Bool ?? true
+        fraudWarning = d.object(forKey: "fraudWarning") as? Bool ?? true
+        showFullAddress = d.bool(forKey: "showFullAddress")
+        openLinksInBackground = d.object(forKey: "openLinksInBackground") as? Bool ?? true
+        autoCloseTabs = AutoCloseTabs(rawValue: d.string(forKey: "autoCloseTabs") ?? "") ?? .never
+        mediaAccess = MediaAccess(rawValue: d.string(forKey: "mediaAccess") ?? "") ?? .ask
+        showPasswordButton = d.object(forKey: "showPasswordButton") as? Bool ?? true
     }
 
     var readerPrefs: [String: Any] {

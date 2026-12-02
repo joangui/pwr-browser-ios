@@ -1,5 +1,6 @@
 import SwiftUI
 import WebKit
+import Combine
 
 // MARK: - Panel (what the AI button opens)
 
@@ -7,6 +8,7 @@ struct AIPanel: View {
     @ObservedObject var config = AIConfig.shared
     @Environment(\.dismiss) private var dismiss
     @State private var showSettings = false
+    @State private var detent: PresentationDetent = .medium
 
     var body: some View {
         NavigationStack {
@@ -36,6 +38,11 @@ struct AIPanel: View {
                 NavigationStack { AISettingsView() }
             }
         }
+        .presentationDetents([.medium, .large], selection: $detent)
+        .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+        .presentationDragIndicator(.visible)
+        .onAppear { detent = (config.hasChosen && config.mode == .account) ? .large : .medium }
+        .onChange(of: config.mode) { _, m in if m == .account { detent = .large } }
     }
 
     private var providerMenu: some View {
@@ -359,29 +366,59 @@ struct AIBubble: View {
 
 /// One web view per provider, kept alive so the conversation survives closing the panel.
 @MainActor
-final class AIWebSessions: NSObject, WKUIDelegate, WKNavigationDelegate {
+final class AIWebSessions: NSObject, ObservableObject, WKUIDelegate, WKNavigationDelegate {
     static let shared = AIWebSessions()
+
+    struct LoadState: Equatable {
+        var progress: Double = 0
+        var loading = false
+        var error: String?
+    }
+
+    @Published private(set) var state: [AIProvider: LoadState] = [:]
     private var views: [AIProvider: WKWebView] = [:]
+    private var bag = Set<AnyCancellable>()
 
     func webView(for p: AIProvider) -> WKWebView {
         if let v = views[p] { return v }
         let c = WKWebViewConfiguration()
-        c.websiteDataStore = .default()
+        c.websiteDataStore = .default()            // same sign-ins as Obert's tabs
         c.applicationNameForUserAgent = BrowserTab.safariAppName
         c.allowsInlineMediaPlayback = true
-        let v = WKWebView(frame: .zero, configuration: c)
+        c.preferences.javaScriptCanOpenWindowsAutomatically = true
+        let v = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 600), configuration: c)
         v.customUserAgent = BrowserTab.safariUserAgent
         v.uiDelegate = self
         v.navigationDelegate = self
         v.allowsBackForwardNavigationGestures = true
-        v.load(URLRequest(url: p.webURL))
+        if #available(iOS 16.4, *) { v.isInspectable = true }
+        v.publisher(for: \.estimatedProgress).receive(on: DispatchQueue.main)
+            .sink { [weak self] p2 in self?.update(p) { $0.progress = p2 } }.store(in: &bag)
+        v.publisher(for: \.isLoading).receive(on: DispatchQueue.main)
+            .sink { [weak self] l in self?.update(p) { $0.loading = l } }.store(in: &bag)
         views[p] = v
+        v.load(URLRequest(url: p.webURL))
         return v
+    }
+
+    private func update(_ p: AIProvider, _ change: (inout LoadState) -> Void) {
+        var s = state[p] ?? LoadState()
+        change(&s)
+        state[p] = s
+    }
+
+    private func provider(of webView: WKWebView) -> AIProvider? { views.first { $0.value === webView }?.key }
+
+    func reload(_ p: AIProvider) {
+        update(p) { $0.error = nil }
+        let v = webView(for: p)
+        if v.url == nil { v.load(URLRequest(url: p.webURL)) } else { v.reload() }
     }
 
     func reset(_ p: AIProvider) {
         views[p]?.removeFromSuperview()
         views[p] = nil
+        state[p] = nil
     }
 
     // Sign-in pop-ups (Google, Apple…) open in the same view.
@@ -391,13 +428,13 @@ final class AIWebSessions: NSObject, WKUIDelegate, WKNavigationDelegate {
         return nil
     }
 
-    // Links the assistant gives open in a normal Obert tab.
+    // Links in answers open in a normal Obert tab; everything else (sign-in included) stays here.
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         if navigationAction.navigationType == .linkActivated, navigationAction.targetFrame?.isMainFrame == true,
            let url = navigationAction.request.url, let host = url.host?.lowercased(),
            !AIProvider.allCases.flatMap(\.accountDomains).contains(where: { host == $0 || host.hasSuffix("." + $0) }),
-           !host.contains("google.com"), !host.contains("apple.com"), !host.contains("microsoft") {
+           !["google.com", "apple.com", "microsoft", "live.com", "auth0", "openai", "anthropic", "cloudflare"].contains(where: { host.contains($0) }) {
             TabManager.shared.openTab(url: url)
             decisionHandler(.cancel)
             return
@@ -405,8 +442,30 @@ final class AIWebSessions: NSObject, WKUIDelegate, WKNavigationDelegate {
         decisionHandler(.allow)
     }
 
-    /// Puts text into the chat's message box (as if typed), or copies it if the box can't be found.
-    func insert(_ text: String, into p: AIProvider) async -> Bool {
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        if let p = provider(of: webView) { update(p) { $0.error = nil } }
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        fail(webView, error)
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        fail(webView, error)
+    }
+
+    private func fail(_ webView: WKWebView, _ error: Error) {
+        let e = error as NSError
+        if e.domain == NSURLErrorDomain && e.code == NSURLErrorCancelled { return }
+        if e.domain == "WebKitErrorDomain" && (e.code == 102 || e.code == 204) { return }
+        if let p = provider(of: webView) { update(p) { $0.error = e.localizedDescription } }
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { webView.reload() }
+
+    /// Puts text into the chat's message box and, if `send`, presses its send button
+    /// (only ever because you tapped Send in Obert). Returns false if the box wasn't found.
+    func insert(_ text: String, into p: AIProvider, send: Bool) async -> Bool {
         let js = """
         const sels = ['div.ProseMirror[contenteditable="true"]', '#prompt-textarea', 'rich-textarea .ql-editor',
                       '.ql-editor[contenteditable="true"]', 'div[contenteditable="true"][role="textbox"]', 'div[contenteditable="true"]', 'textarea'];
@@ -416,24 +475,33 @@ final class AIWebSessions: NSObject, WKUIDelegate, WKNavigationDelegate {
         el.focus();
         if (el.tagName === 'TEXTAREA') {
           const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
-          setter.call(el, (el.value ? el.value + '\\n\\n' : '') + t);
+          setter.call(el, t);
           el.dispatchEvent(new Event('input', { bubbles: true }));
-          return true;
+        } else {
+          const sel = window.getSelection();
+          sel.selectAllChildren(el);
+          if (!document.execCommand('insertText', false, t)) {
+            el.textContent = t;
+            el.dispatchEvent(new InputEvent('input', { bubbles: true }));
+          }
         }
-        const sel = window.getSelection();
-        sel.selectAllChildren(el); sel.collapseToEnd();
-        if (!document.execCommand('insertText', false, t)) {
-          el.textContent += t;
-          el.dispatchEvent(new InputEvent('input', { bubbles: true }));
+        if (!send) return true;
+        await new Promise(r => setTimeout(r, 450));
+        const buttons = ['#composer-submit-button', 'button[data-testid="send-button"]', 'button[aria-label="Send message"]',
+                         'button[aria-label="Send Message"]', 'button.send-button', 'button[aria-label*="Send" i]', 'button[type="submit"]'];
+        for (const b of buttons) {
+          const btn = [...document.querySelectorAll(b)].find(x => !x.disabled && x.offsetParent !== null);
+          if (btn) { btn.click(); return 'sent'; }
         }
         return true;
         """
         let v = webView(for: p)
-        let ok: Bool = await withCheckedContinuation { cont in
-            v.callAsyncJavaScript(js, arguments: ["t": text], in: nil, in: .page) { result in
-                cont.resume(returning: (try? result.get()) as? Bool ?? false)
+        let result: Any? = await withCheckedContinuation { cont in
+            v.callAsyncJavaScript(js, arguments: ["t": text], in: nil, in: .page) { r in
+                cont.resume(returning: try? r.get())
             }
         }
+        let ok = (result as? Bool) == true || (result as? String) == "sent"
         if !ok {
             UIPasteboard.general.string = text
             ClipboardWatcher.shared.markHandled()
@@ -446,6 +514,7 @@ struct AIWebView: UIViewRepresentable {
     let provider: AIProvider
     func makeUIView(context: Context) -> UIView {
         let host = UIView()
+        host.backgroundColor = .systemBackground
         attach(to: host)
         return host
     }
@@ -465,58 +534,134 @@ struct AIWebView: UIViewRepresentable {
     }
 }
 
+/// Account mode: the assistant's own chat site above, Obert's box below. Type anything — Obert adds
+/// the page you're reading (unless you switch it off) and sends it to the chat.
 struct AIWebPanel: View {
     let provider: AIProvider
     @ObservedObject var tabs = TabManager.shared
+    @ObservedObject var sessions = AIWebSessions.shared
+    @ObservedObject var config = AIConfig.shared
+    @State private var input = ""
+    @State private var includePage = true
     @State private var note: String?
+    @FocusState private var focused: Bool
+
+    private var hasPage: Bool { !(tabs.selected?.showsStartPage ?? true) }
+    private var load: AIWebSessions.LoadState { sessions.state[provider] ?? .init() }
+
+    private let suggestions = ["Summarize this page", "What are the key points?", "Explain it simply",
+                               "Tradueix-ho al català", "Is this source reliable?", "What's missing from this story?"]
 
     var body: some View {
         VStack(spacing: 0) {
-            AIWebView(provider: provider)
-            HStack(spacing: 10) {
-                Button { Task { await addPage(prompt: nil) } } label: {
-                    Label("Add This Page", systemImage: "doc.text").font(.subheadline.weight(.semibold))
+            ZStack(alignment: .top) {
+                AIWebView(provider: provider)
+                if load.loading && load.progress < 1 {
+                    ProgressView(value: load.progress).tint(.orange)
                 }
-                .buttonStyle(.borderedProminent).tint(.orange)
-                Menu {
-                    Button("Summarize this page") { Task { await addPage(prompt: "Summarize this article in a few bullet points:") } }
-                    Button("Key points and what's missing") { Task { await addPage(prompt: "What are the key points of this article, and what context is missing?") } }
-                    Button("Explain it simply") { Task { await addPage(prompt: "Explain this article simply:") } }
-                    Button("Tradueix-ho al català") { Task { await addPage(prompt: "Tradueix aquest article al català:") } }
-                } label: {
-                    Label("Ask…", systemImage: "sparkles").font(.subheadline.weight(.semibold))
-                }
-                .buttonStyle(.bordered)
-                Spacer()
-                Button { AIWebSessions.shared.webView(for: provider).reload() } label: { Image(systemName: "arrow.clockwise") }
-                    .accessibilityLabel("Reload")
+                if let error = load.error { errorCard(error) }
             }
-            .padding(.horizontal, 12).padding(.vertical, 8)
-            .background(.bar)
-            .disabled(tabs.selected?.showsStartPage ?? true)
+            composer
         }
         .overlay(alignment: .top) {
             if let note {
                 Text(note).font(.footnote.weight(.semibold))
                     .padding(.horizontal, 14).padding(.vertical, 8)
                     .background(.regularMaterial, in: Capsule())
-                    .padding(.top, 8)
+                    .padding(.top, 10)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
         .animation(.easeInOut, value: note)
     }
 
-    private func addPage(prompt: String?) async {
-        guard let tab = tabs.selected, let ctx = await AITools.pageContext(tab, max: 15000) else { return }
-        var text = prompt.map { $0 + "\n\n" } ?? ""
-        text += "\(ctx["title"] as? String ?? tab.displayTitle)\n\(ctx["url"] as? String ?? "")\n"
-        if let sel = ctx["selection"] as? String, !sel.isEmpty { text += "\nSelected: \"\(sel)\"\n" }
-        if let body = ctx["text"] as? String, !body.isEmpty { text += "\n\(body)" }
-        let inserted = await AIWebSessions.shared.insert(text, into: provider)
-        note = inserted ? "Page added to the message — tap send" : "Copied — paste it into the message box"
-        try? await Task.sleep(nanoseconds: 2_500_000_000)
-        note = nil
+    private func errorCard(_ error: String) -> some View {
+        VStack(spacing: 10) {
+            Image(systemName: "wifi.exclamationmark").font(.system(size: 30)).foregroundStyle(.orange)
+            Text("\(provider.name) didn’t load").font(.headline)
+            Text(error).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            HStack {
+                Button("Try Again") { sessions.reload(provider) }.buttonStyle(.borderedProminent).tint(.orange)
+                Button("Open in a Tab") { openInTab() }.buttonStyle(.bordered)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity)
+        .background(Color(.systemBackground))
+    }
+
+    private var composer: some View {
+        VStack(spacing: 8) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(suggestions, id: \.self) { s in
+                        Button { Task { await send(s) } } label: {
+                            Text(s).font(.footnote.weight(.medium))
+                                .padding(.horizontal, 12).padding(.vertical, 7)
+                                .background(Color(.secondarySystemBackground), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!hasPage)
+                    }
+                }
+                .padding(.horizontal, 12)
+            }
+            HStack(alignment: .bottom, spacing: 8) {
+                Button { includePage.toggle() } label: {
+                    Image(systemName: includePage && hasPage ? "doc.text.fill" : "doc.text")
+                        .font(.system(size: 18))
+                        .foregroundStyle(includePage && hasPage ? Color.orange : Color.secondary)
+                        .frame(width: 34, height: 38)
+                }
+                .disabled(!hasPage)
+                .accessibilityLabel(includePage ? "Page included" : "Page not included")
+                TextField(hasPage && includePage ? "Ask anything about this page…" : "Message \(provider.name)…",
+                          text: $input, axis: .vertical)
+                    .lineLimit(1...5)
+                    .focused($focused)
+                    .padding(.horizontal, 12).padding(.vertical, 9)
+                    .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                Button { let t = input; input = ""; Task { await send(t) } } label: {
+                    Image(systemName: "arrow.up.circle.fill").font(.system(size: 32))
+                        .foregroundStyle(input.trimmingCharacters(in: .whitespaces).isEmpty ? Color.secondary : Color.orange)
+                }
+                .disabled(input.trimmingCharacters(in: .whitespaces).isEmpty)
+                .accessibilityLabel("Send")
+                Menu {
+                    Button { sessions.reload(provider) } label: { Label("Reload \(provider.name)", systemImage: "arrow.clockwise") }
+                    Button { openInTab() } label: { Label("Open \(provider.name) in a Tab", systemImage: "safari") }
+                    Button { config.setMode(.apiKey, for: provider) } label: { Label("Use an API Key Instead", systemImage: "key") }
+                } label: {
+                    Image(systemName: "ellipsis.circle").font(.system(size: 22)).foregroundStyle(.secondary).frame(width: 30, height: 38)
+                }
+            }
+            .padding(.horizontal, 10)
+        }
+        .padding(.top, 8).padding(.bottom, 10)
+        .background(.bar)
+    }
+
+    private func openInTab() {
+        TabManager.shared.openTab(url: provider.webURL)
+        UIApplication.shared.dismissAllSheets()
+    }
+
+    private func send(_ request: String) async {
+        let ask = request.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !ask.isEmpty else { return }
+        focused = false
+        var text = ask
+        if includePage, let tab = tabs.selected, let ctx = await AITools.pageContext(tab, max: 15000) {
+            text += "\n\n---\nPage: \(ctx["title"] as? String ?? tab.displayTitle)\n\(ctx["url"] as? String ?? "")\n"
+            if let sel = ctx["selection"] as? String, !sel.isEmpty { text += "\nSelected text: \"\(sel)\"\n" }
+            if let body = ctx["text"] as? String, !body.isEmpty { text += "\n\(body)" }
+        }
+        let ok = await AIWebSessions.shared.insert(text, into: provider, send: true)
+        note = ok ? nil : "Couldn’t reach \(provider.name)’s message box — copied, paste it there"
+        if !ok {
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            note = nil
+        }
     }
 }
 

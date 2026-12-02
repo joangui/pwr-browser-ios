@@ -9,7 +9,10 @@ final class TabManager: ObservableObject {
     @Published private(set) var tabs: [BrowserTab] = []
     @Published private(set) var privateTabs: [BrowserTab] = []
     @Published var selectedID: UUID? {
-        didSet { selected?.activateIfNeeded() }
+        didSet {
+            selected?.lastActive = Date()
+            selected?.activateIfNeeded()
+        }
     }
     /// Recently closed normal tabs, newest first (kept across launches).
     @Published private(set) var recentlyClosed: [ClosedTab] = []
@@ -17,6 +20,8 @@ final class TabManager: ObservableObject {
     private var undoStash: (record: ClosedTab, tab: BrowserTab)?
     /// Short confirmation shown at the top of the browser ("Added to Reading List").
     @Published var flashMessage: FlashMessage?
+    /// Lets any view open one of the browser's sheets (Settings, AI…).
+    @Published var requestedSheet: BrowserSheet?
 
     func flash(_ text: String, systemImage: String) { flashMessage = FlashMessage(text: text, systemImage: systemImage) }
 
@@ -44,7 +49,11 @@ final class TabManager: ObservableObject {
         } else {
             tabs.append(tab)
         }
-        if let url { tab.load(url) }
+        if let url {
+            tab.load(url)
+        } else if configuration == nil, !isPrivate, AppSettings.shared.newTabsOpenHomepage, let home = AppSettings.shared.homepageURL {
+            tab.load(home)
+        }
         if select { selectedID = tab.id }
         saveSession()
         return tab
@@ -160,7 +169,9 @@ final class TabManager: ObservableObject {
 
     // MARK: session restore (normal tabs only)
     func saveSession() {
-        let urls = tabs.compactMap { $0.url?.absoluteString }
+        let kept = tabs.filter { $0.url != nil }
+        let urls = kept.compactMap { $0.url?.absoluteString }
+        UserDefaults.standard.set(kept.map { $0.lastActive.timeIntervalSince1970 }, forKey: "session.dates")
         let idx = tabs.firstIndex { $0.id == selectedID } ?? max(0, urls.count - 1)
         UserDefaults.standard.set(urls, forKey: "session.urls")
         UserDefaults.standard.set(idx, forKey: "session.index")
@@ -169,13 +180,24 @@ final class TabManager: ObservableObject {
     private func restoreSession() {
         guard AppSettings.shared.restoreTabs,
               let urls = UserDefaults.standard.stringArray(forKey: "session.urls"), !urls.isEmpty else { return }
-        for s in urls.prefix(30) {
+        let dates = UserDefaults.standard.array(forKey: "session.dates") as? [Double] ?? []
+        let maxAge = AppSettings.shared.autoCloseTabs.interval
+        for (i, s) in urls.prefix(30).enumerated() {
             guard let u = URL(string: s) else { continue }
+            let last = dates.indices.contains(i) ? Date(timeIntervalSince1970: dates[i]) : Date()
+            if let maxAge, Date().timeIntervalSince(last) > maxAge {
+                // closed automatically: still in Recently Closed
+                recentlyClosed.insert(ClosedTab(url: u, title: URLInput.display(u), index: tabs.count, date: last), at: 0)
+                continue
+            }
             let tab = BrowserTab(isPrivate: false)
+            tab.lastActive = last
             tab.manager = self
             tab.restore(u)      // loads when first shown, so launch stays fast
             tabs.append(tab)
         }
+        if recentlyClosed.count > 25 { recentlyClosed.removeLast(recentlyClosed.count - 25) }
+        saveClosed()
         let idx = UserDefaults.standard.integer(forKey: "session.index")
         selectedID = tabs.indices.contains(idx) ? tabs[idx].id : tabs.last?.id
     }
