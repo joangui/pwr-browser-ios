@@ -88,49 +88,62 @@ struct TabCard: View {
     let onClose: () -> Void
 
     var body: some View {
-        Button(action: onSelect) {
-            VStack(spacing: 0) {
-                HStack(spacing: 6) {
-                    Favicon(url: tab.url, size: 16)
-                    Text(tab.displayTitle).font(.caption.weight(.semibold)).lineLimit(1)
-                    Spacer(minLength: 0)
-                    Button(action: onClose) {
-                        Image(systemName: "xmark").font(.system(size: 11, weight: .bold))
-                            .frame(width: 24, height: 24)
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Close tab")
-                }
-                .padding(.leading, 8).padding(.trailing, 2).padding(.vertical, 4)
-                .background(Color(.secondarySystemGroupedBackground))
+        // The close button must NOT be nested inside the card's Button: on iOS the outer
+        // button swallows the tap, so "×" selected the tab instead of closing it.
+        // Card and close button are siblings in a ZStack instead.
+        ZStack(alignment: .topTrailing) {
+            Button(action: onSelect) { card }
+                .buttonStyle(.plain)
+                .accessibilityLabel(tab.displayTitle)
+                .accessibilityHint("Opens this tab")
 
-                ZStack {
-                    Color(.systemBackground)
-                    if let img = tab.thumbnail, !tab.showsStartPage {
-                        Image(uiImage: img).resizable().scaledToFill()
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    } else if !tab.showsStartPage, tab.url != nil {
-                        VStack(spacing: 10) {
-                            Favicon(url: tab.url, size: 52)
-                            Text(URLInput.display(tab.url)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                        .padding(.horizontal, 8)
-                    } else {
-                        Image(systemName: tab.isPrivate ? "hand.raised" : "lock.open")
-                            .font(.system(size: 30)).foregroundStyle(.quaternary)
-                    }
-                }
-                .frame(height: 200)
-                .clipped()
+            Button(action: onClose) {
+                Image(systemName: "xmark").font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 40, height: 32)
+                    .contentShape(Rectangle())
             }
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(isSelected ? Color.accentColor : Color.black.opacity(0.08), lineWidth: isSelected ? 3 : 1)
-            )
-            .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
+            .buttonStyle(.plain)
+            .accessibilityLabel("Close tab")
         }
-        .buttonStyle(.plain)
+    }
+
+    private var card: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 6) {
+                Favicon(url: tab.url, size: 16)
+                Text(tab.displayTitle).font(.caption.weight(.semibold)).lineLimit(1)
+                Spacer(minLength: 0)
+                Color.clear.frame(width: 34, height: 24) // room for the close button overlay
+            }
+            .padding(.leading, 8).padding(.trailing, 2).padding(.vertical, 4)
+            .background(Color(.secondarySystemGroupedBackground))
+
+            ZStack {
+                Color(.systemBackground)
+                if let img = tab.thumbnail, !tab.showsStartPage {
+                    Image(uiImage: img).resizable().scaledToFill()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                } else if !tab.showsStartPage, tab.url != nil {
+                    VStack(spacing: 10) {
+                        Favicon(url: tab.url, size: 52)
+                        Text(URLInput.display(tab.url)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    .padding(.horizontal, 8)
+                } else {
+                    Image(systemName: tab.isPrivate ? "hand.raised" : "lock.open")
+                        .font(.system(size: 30)).foregroundStyle(.quaternary)
+                }
+            }
+            .frame(height: 200)
+            .clipped()
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(isSelected ? Color.accentColor : Color.black.opacity(0.08), lineWidth: isSelected ? 3 : 1)
+        )
+        .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
     }
 }
