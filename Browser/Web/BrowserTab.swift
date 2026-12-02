@@ -162,6 +162,11 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
     func unlockPaywall() { paywall = .working; dispatch(["type": "UNLOCK_NOW"]) }
     func readerView() { dispatch(["type": "UNLOCK_NOW", "reader": true]) }
 
+    /// "Hide an Element…": the next tap on the page picks what to hide on this site.
+    func startElementPicker() {
+        webView.callAsyncJavaScript("globalThis.ObertPicker && ObertPicker.start()", arguments: [:], in: nil, in: PaywallBridge.world) { _ in }
+    }
+
     // MARK: reading list
     /// Adds the page to the Reading List and stores a clean offline copy of the article
     /// (the unlocked reader text when available, images inlined).

@@ -112,6 +112,10 @@ final class AppSettings: ObservableObject {
         didSet { d.set(hideAnnoyances, forKey: "hideAnnoyances"); ContentBlocker.shared.settingsChanged() }
     }
     /// Sites where nothing is blocked (when a site breaks with blocking on).
+    /// Elements hidden with "Hide an Element…": site -> CSS selectors.
+    @Published var hiddenElements: [String: [String]] {
+        didSet { d.set(hiddenElements, forKey: "hiddenElements") }
+    }
     @Published var blockingDisabledSites: [String] {
         didSet { d.set(blockingDisabledSites, forKey: "blockingDisabledSites"); ContentBlocker.shared.settingsChanged() }
     }
@@ -136,6 +140,7 @@ final class AppSettings: ObservableObject {
         blockTrackers = d.object(forKey: "blockTrackers") as? Bool ?? true
         hideAnnoyances = d.object(forKey: "hideAnnoyances") as? Bool ?? true
         blockingDisabledSites = d.stringArray(forKey: "blockingDisabledSites") ?? []
+        hiddenElements = d.dictionary(forKey: "hiddenElements") as? [String: [String]] ?? [:]
         paywallMode = PaywallMode(rawValue: d.string(forKey: "paywallMode") ?? "") ?? .auto
         countdown = d.object(forKey: "countdown") as? Int ?? 2
         cleanFetch = d.object(forKey: "cleanFetch") as? Bool ?? true
@@ -168,6 +173,23 @@ final class AppSettings: ObservableObject {
     func isBlockingDisabled(_ url: URL?) -> Bool {
         guard let host = URLInput.bareHost(url) else { return false }
         return blockingDisabledSites.contains { ex in host == ex || host.hasSuffix("." + ex) }
+    }
+
+    func hiddenSelectors(for url: URL?) -> [String] {
+        guard let host = URLInput.bareHost(url) else { return [] }
+        return hiddenElements.filter { host == $0.key || host.hasSuffix("." + $0.key) }.flatMap { $0.value }
+    }
+
+    func addHidden(_ selector: String, for url: URL?) {
+        guard let host = URLInput.bareHost(url) else { return }
+        var list = hiddenElements[host] ?? []
+        if !list.contains(selector) { list.append(selector) }
+        hiddenElements[host] = list
+    }
+
+    func clearHidden(for url: URL?) {
+        guard let host = URLInput.bareHost(url) else { return }
+        for key in hiddenElements.keys where host == key || host.hasSuffix("." + key) { hiddenElements[key] = nil }
     }
 
     func toggleBlocking(_ url: URL?) {
