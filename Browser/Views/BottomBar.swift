@@ -31,6 +31,7 @@ struct BottomBar: View {
                         Button { sheet = .readingList } label: { Label("Reading List", systemImage: "eyeglasses") }
                         Button { sheet = .history } label: { Label("History", systemImage: "clock") }
                         Button { sheet = .downloads } label: { Label("Downloads", systemImage: "arrow.down.circle") }
+                        Button { sheet = .settings } label: { Label("Settings", systemImage: "gearshape") }
                     }
                 Spacer()
                 tabsButton
@@ -123,7 +124,9 @@ struct AddressPill: View {
                         } else if tab.url?.scheme == "http" {
                             Image(systemName: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(.orange)
                         }
-                        Text(URLInput.display(tab.url)).foregroundStyle(.primary)
+                        Text(settings.showFullAddress ? URLInput.full(tab.url) : URLInput.display(tab.url))
+                            .foregroundStyle(.primary)
+                            .truncationMode(settings.showFullAddress ? .middle : .tail)
                     }
                 }
                 .font(.system(size: 16))
@@ -133,6 +136,18 @@ struct AddressPill: View {
             }
             .buttonStyle(.plain)
             .contextMenu { addressMenu }
+            if tab.hasLoginForm && settings.showPasswordButton && !tab.showsStartPage {
+                Button { PasswordManager.fill(tab) } label: {
+                    Image(systemName: "key.fill").font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.orange).frame(width: 30, height: 34)
+                }
+                .accessibilityLabel("Fill password from your password manager")
+                .contextMenu {
+                    Button { PasswordManager.fill(tab) } label: { Label("Fill Password", systemImage: "key.fill") }
+                    Button { PasswordManager.save(tab) } label: { Label("Save Login…", systemImage: "square.and.arrow.down") }
+                    Button { PasswordManager.openAutoFillSettings() } label: { Label("Set Up AutoFill", systemImage: "gearshape") }
+                }
+            }
             paywallIndicator
             if !tab.showsStartPage {
                 Button { tab.isLoading ? tab.stop() : tab.reload() } label: {
@@ -198,6 +213,7 @@ struct AddressPill: View {
 
     private var pageMenu: some View {
         Menu {
+          if !tab.showsStartPage {
             Section {
                 Button { tab.readerView() } label: { Label("Reader View", systemImage: "doc.plaintext") }
                 Button { tab.listen() } label: { Label("Listen to Page", systemImage: "headphones") }
@@ -238,11 +254,18 @@ struct AddressPill: View {
                           systemImage: "nosign")
                 }
             }
+            Section {
+                Button { PasswordManager.fill(tab) } label: { Label("Fill Password (Bitwarden)", systemImage: "key.fill") }
+                Button { PasswordManager.save(tab) } label: { Label("Save Login to Bitwarden…", systemImage: "key.viewfinder") }
+            }
+          }
+            Section {
+                Button { tabs.requestedSheet = .settings } label: { Label("Browser Settings", systemImage: "gearshape") }
+            }
         } label: {
             Image(systemName: "textformat.size").font(.system(size: 15, weight: .medium))
                 .frame(width: 34, height: 34).foregroundStyle(.primary)
         }
-        .disabled(tab.showsStartPage)
     }
 
     @ViewBuilder private var paywallIndicator: some View {

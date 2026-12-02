@@ -20,6 +20,54 @@ struct SettingsView: View {
                     NavigationLink { OpenLinksHelpView() } label: { Label("Open Links from Other Apps", systemImage: "link") }
                 }
 
+                Section {
+                    LabeledContent("Homepage") {
+                        TextField("Start Page", text: $settings.homepage)
+                            .multilineTextAlignment(.trailing)
+                            .keyboardType(.URL)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                    }
+                    Toggle("Open New Tabs With Homepage", isOn: $settings.newTabsOpenHomepage)
+                        .disabled(settings.homepage.trimmingCharacters(in: .whitespaces).isEmpty)
+                    Picker("Page Zoom", selection: $settings.defaultZoom) {
+                        ForEach([0.75, 0.85, 1.0, 1.15, 1.25, 1.5, 1.75, 2.0], id: \.self) { z in
+                            Text("\(Int((z * 100).rounded()))%").tag(z)
+                        }
+                    }
+                    Toggle("Request Desktop Websites", isOn: $settings.desktopByDefault)
+                    Toggle("Open Links in Background", isOn: $settings.openLinksInBackground)
+                    Picker("Close Tabs", selection: $settings.autoCloseTabs) {
+                        ForEach(AutoCloseTabs.allCases) { Text($0.label).tag($0) }
+                    }
+                    Toggle("Reopen Tabs at Launch", isOn: $settings.restoreTabs)
+                    Toggle("Show Full Website Address", isOn: $settings.showFullAddress)
+                } header: {
+                    Text("General")
+                } footer: {
+                    Text("Page zoom applies to every website; change one page from Aa › Smaller / Larger. Closed tabs stay in Recently Closed.")
+                }
+
+                Section {
+                    Toggle("Block Pop-up Windows", isOn: $settings.blockPopups)
+                    Toggle("JavaScript", isOn: $settings.javaScriptEnabled)
+                    Toggle("Fraudulent Website Warning", isOn: $settings.fraudWarning)
+                    Picker("Camera & Microphone", selection: $settings.mediaAccess) {
+                        ForEach(MediaAccess.allCases) { Text($0.label).tag($0) }
+                    }
+                } header: {
+                    Text("Websites")
+                } footer: {
+                    Text("Turning JavaScript off breaks many sites but doesn’t stop Obert’s paywall reader, ad blocking or reader view. Pop-up and warning changes apply to new tabs.")
+                }
+
+                Section {
+                    NavigationLink { PasswordsSettingsView() } label: { Label("Bitwarden and AutoFill", systemImage: "key.fill") }
+                    NavigationLink { ChromePasswordsHelp() } label: { Label("Use Chrome Passwords", systemImage: "key") }
+                } header: {
+                    Text("Passwords")
+                }
+
                 Section("Search") {
                     Picker("Search Engine", selection: $settings.searchEngine) {
                         ForEach(SearchEngine.allCases) { Text($0.name).tag($0) }
@@ -31,8 +79,6 @@ struct SettingsView: View {
                     Picker("When a Paywall Is Found", selection: $settings.paywallMode) {
                         ForEach(PaywallMode.allCases) { Text($0.label).tag($0) }
                     }
-                    Stepper("Countdown: \(settings.countdown) s", value: $settings.countdown, in: 0...10)
-                        .disabled(settings.paywallMode != .auto)
                     Toggle("Fresh Copy Without Cookies", isOn: $settings.cleanFetch)
                     Toggle("Reload With Paywall Scripts Blocked", isOn: $settings.cleanReload)
                     NavigationLink("Never Unlock On (\(settings.excludedSites.count))") { ExcludedSitesView() }
@@ -77,7 +123,6 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Toggle("Reopen Tabs at Launch", isOn: $settings.restoreTabs)
                     Button("Clear History and Website Data…", role: .destructive) { confirmClear = true }
                 } header: {
                     Text("Privacy")
@@ -88,7 +133,6 @@ struct SettingsView: View {
                 Section {
                     Button { importing = true } label: { Label("Import Bookmarks from Chrome", systemImage: "square.and.arrow.down") }
                     Button { exportBookmarks() } label: { Label("Export Bookmarks for Chrome", systemImage: "square.and.arrow.up") }
-                    NavigationLink { ChromePasswordsHelp() } label: { Label("Use Chrome Passwords", systemImage: "key") }
                 } header: {
                     Text("Chrome")
                 } footer: {
@@ -194,6 +238,35 @@ struct ExcludedSitesView: View {
         if s.hasPrefix("www.") { s.removeFirst(4) }
         if !s.isEmpty && !settings.excludedSites.contains(s) { settings.excludedSites.append(s) }
         newSite = ""
+    }
+}
+
+struct PasswordsSettingsView: View {
+    @EnvironmentObject var settings: AppSettings
+
+    var body: some View {
+        Form {
+            Section {
+                Text("1. Tap **Turn On AutoFill** below › **AutoFill & Passwords**.")
+                Text("2. Turn on **Bitwarden** (and keep **AutoFill Passwords and Passkeys** on).")
+                Text("3. On a sign-in page in Obert, tap the field: Bitwarden’s logins appear above the keyboard.")
+                Button { PasswordManager.openAutoFillSettings() } label: { Label("Turn On AutoFill", systemImage: "gearshape") }
+            } header: {
+                Text("Fill from the keyboard (iOS AutoFill)")
+            }
+            Section {
+                Toggle("Show Key Button on Sign-in Pages", isOn: $settings.showPasswordButton)
+                Text("Tap 🔑 in the address bar (or Aa › Fill Password): Bitwarden opens, unlocks with Face ID and Obert fills the username and password. Long-press 🔑 › **Save Login…** to store a new one.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                Button { PasswordManager.openBitwarden() } label: { Label("Open Bitwarden", systemImage: "arrow.up.forward.app") }
+            } header: {
+                Text("Fill with one tap")
+            } footer: {
+                Text("The first time, Bitwarden may be hidden in the share sheet: scroll the bottom row › Edit Actions… › add Bitwarden. Obert never stores your passwords; they go from Bitwarden straight into the page.")
+            }
+        }
+        .navigationTitle("Bitwarden and AutoFill")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

@@ -23,6 +23,8 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
     @Published var paywall: PaywallStatus = .none
     @Published var desktopMode = false
     @Published var showsStartPage = true
+    /// The page has a sign-in form (shows the password key button).
+    @Published var hasLoginForm = false
 
     var cleanFlag: (url: URL, at: Date, prevLen: Int)?
     private var activeCleanList: WKContentRuleList?
@@ -30,6 +32,8 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
     var appliedBlockers: Set<String> = []
     /// A restored tab keeps its page here and loads it the first time it's shown (like Safari).
     private(set) var pendingRestore: URL?
+    /// When the tab was last shown (for "Close Tabs Automatically").
+    var lastActive = Date()
     private var bag = Set<AnyCancellable>()
 
     /// Safari's user agent: sites (and Google sign-in) treat the app like Safari, not an embedded web view.
@@ -51,8 +55,8 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
         c.mediaTypesRequiringUserActionForPlayback = .audio
         c.allowsPictureInPictureMediaPlayback = true
         c.applicationNameForUserAgent = safariAppName
-        c.preferences.isFraudulentWebsiteWarningEnabled = true
-        c.preferences.javaScriptCanOpenWindowsAutomatically = false
+        c.preferences.isFraudulentWebsiteWarningEnabled = AppSettings.shared.fraudWarning
+        c.preferences.javaScriptCanOpenWindowsAutomatically = !AppSettings.shared.blockPopups
         c.defaultWebpagePreferences.allowsContentJavaScript = true
         c.dataDetectorTypes = [.phoneNumber, .address, .calendarEvent]
         let ucc = WKUserContentController()
@@ -73,6 +77,8 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
             guard let self else { return }
             ContentBlocker.shared.configure(self, for: self.url)
         }
+        desktopMode = AppSettings.shared.desktopByDefault
+        webView.pageZoom = CGFloat(AppSettings.shared.defaultZoom)
         webView.allowsBackForwardNavigationGestures = true
         webView.allowsLinkPreview = true
         webView.isFindInteractionEnabled = true
@@ -310,6 +316,7 @@ extension BrowserTab: WKNavigationDelegate {
                  preferences: WKWebpagePreferences,
                  decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
         preferences.preferredContentMode = desktopMode ? .desktop : .mobile
+        preferences.allowsContentJavaScript = AppSettings.shared.javaScriptEnabled
         if navigationAction.shouldPerformDownload {
             decisionHandler(.download, preferences); return
         }
@@ -351,6 +358,7 @@ extension BrowserTab: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         if cleanFlag == nil { paywall = .none }
+        hasLoginForm = false
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -390,6 +398,12 @@ extension BrowserTab: WKUIDelegate {
 
     func webViewDidClose(_ webView: WKWebView) { manager?.close(self) }
 
+    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+                 initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
+                 decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        decisionHandler(AppSettings.shared.mediaAccess == .deny ? .deny : .prompt)
+    }
+
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
         let a = UIAlertController(title: frame.request.url?.host, message: message, preferredStyle: .alert)
@@ -420,7 +434,7 @@ extension BrowserTab: WKUIDelegate {
         let config = UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] suggested in
             guard let self else { return nil }
             let newTab = UIAction(title: "Open in New Tab", image: UIImage(systemName: "plus.square.on.square")) { _ in
-                self.manager?.openTab(url: link, isPrivate: self.isPrivate, select: false)
+                self.manager?.openTab(url: link, isPrivate: self.isPrivate, select: !AppSettings.shared.openLinksInBackground)
             }
             let privateTab = UIAction(title: "Open in Private Tab", image: UIImage(systemName: "hand.raised")) { _ in
                 self.manager?.openTab(url: link, isPrivate: true, select: true)

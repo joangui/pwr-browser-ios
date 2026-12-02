@@ -45,6 +45,12 @@ struct StartPage: View {
                         .foregroundStyle(tab.isPrivate ? .purple : .orange)
                     Text(tab.isPrivate ? "Private Browsing" : "Obert")
                         .font(.system(size: 30, weight: .bold, design: .rounded))
+                    Spacer()
+                    Button { TabManager.shared.requestedSheet = .settings } label: {
+                        Image(systemName: "gearshape").font(.system(size: 20, weight: .medium)).foregroundStyle(.secondary)
+                            .frame(width: 40, height: 40)
+                    }
+                    .accessibilityLabel("Settings")
                 }
                 .padding(.top, 36)
 
