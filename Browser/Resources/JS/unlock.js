@@ -20,6 +20,19 @@
     '[class*="article-locked" i]', '[class*="content-locked" i]', '[class*="locked-content" i]',
     '[class*="premium-content-overlay" i]', '[class*="subscribe-overlay" i]', '[class*="truncated-content" i]'
   ].join(',');
+  // What paywalls say, in Catalan, Spanish, English, French, Italian, German, Portuguese.
+  const WALL_TEXT = new RegExp([
+    '(aquest|aquesta) (article|notícia|noticia|contingut|entrevista|reportatge) (és|es) (només |exclusiu |exclusivament )?per a (subscriptors|abonats|socis)',
+    'contingut (exclusiu|reservat) (per a|per als|als) (subscriptors|abonats|socis)', 'ja ets (subscriptor|subscriptora|soci|sòcia|abonat)\\?',
+    'subscriu-?t.? per (continuar|seguir) llegint', 'has esgotat (els|les) (articles|notícies)',
+    '(este|esta) (art[ií]culo|noticia|contenido|entrevista|reportaje) es (solo |sólo |exclusiv[oa] )?para (suscriptores|abonados|socios)',
+    'contenido (exclusivo|reservado) para (suscriptores|abonados|socios)', 'ya eres (suscriptor|suscriptora|socio|socia|abonado)\\?',
+    'suscr[ií]bete para (seguir|continuar) leyendo', 'has (alcanzado|agotado) (el l[ií]mite|tus art[ií]culos)', 'solo para suscriptores',
+    'this (article|story|content) is (only )?(available )?(exclusively )?for (paying )?subscribers', 'subscribers?[- ]only',
+    'already a subscriber\\?', 'subscribe (now )?to (continue|keep) reading', "you('ve| have) (reached|used) (your|all your)",
+    'r[ée]serv[ée] aux abonn[ée]s', 'd[ée]j[àa] abonn[ée]', 'riservato agli abbonati', 'sei gi[àa] abbonato',
+    'nur f[üu]r abonnenten', 'bereits abonnent', 'exclusivo para assinantes', 'j[áa] [ée] assinante'
+  ].join('|'), 'i');
   const NEGATIVE = /(no-?paywall|paywall-?free|without-?paywall|paywall-?off|unlocked|is-free|free-content)/i;
 
   const send = msg => chrome.runtime.sendMessage(msg).catch(() => null);
@@ -90,6 +103,13 @@
       if (isVisible(el)) r.inline++;
       el.remove();
     });
+    // a2) walls found by what they say, whatever their class names
+    for (const box of textWalls(holdsArticle)) {
+      const root = overlayRoot(box);
+      const target = root && !holdsArticle(root) ? root : box;
+      if (isVisible(target)) { if (root) r.overlay++; else r.inline++; }
+      target.remove();
+    }
     // b) large fixed overlays / backdrops with a high z-index that don't hold the article
     const vw = innerWidth, vh = innerHeight;
     document.querySelectorAll('body *').forEach(el => {
@@ -108,9 +128,17 @@
       el.style.setProperty('height', 'auto', 'important');
       [...el.classList].forEach(c => { if (/(no-?scroll|modal-open|ev-modals|locked|paywall|overflow-hidden)/i.test(c)) el.classList.remove(c); });
     }
-    (article || document.body).querySelectorAll('*').forEach(el => {
+    document.body.querySelectorAll('*').forEach(el => {
       const cs = getComputedStyle(el);
       if (cs.filter && cs.filter.includes('blur')) { el.style.setProperty('filter', 'none', 'important'); r.overlay++; }
+      // frosted-glass or fading layers laid over the text
+      const backdrop = cs.getPropertyValue('backdrop-filter') || cs.getPropertyValue('-webkit-backdrop-filter') || cs.backdropFilter || cs.webkitBackdropFilter || '';
+      const layered = cs.position === 'absolute' || cs.position === 'fixed' || cs.position === 'sticky';
+      if (layered && !holdsArticle(el) && textLen(el.textContent) < 40 && el.getBoundingClientRect().height > 80 &&
+          (backdrop.includes('blur') || /gradient/.test(cs.backgroundImage))) { el.remove(); r.overlay++; return; }
+      if (cs.color === 'rgba(0, 0, 0, 0)' && cs.textShadow && cs.textShadow !== 'none' && textLen(el.textContent) > 40) {
+        el.style.setProperty('color', 'inherit', 'important'); el.style.setProperty('text-shadow', 'none', 'important'); r.revealed++;
+      }
       if (cs.userSelect === 'none') el.style.setProperty('user-select', 'text', 'important');
       if (cs.maxHeight !== 'none' && cs.overflow === 'hidden' && el.querySelectorAll('p').length > 1) {
         el.style.setProperty('max-height', 'none', 'important'); el.style.setProperty('overflow', 'visible', 'important'); r.revealed++;
@@ -121,6 +149,50 @@
       }
     });
     return r;
+  }
+
+  // The box around a sentence like "Aquest article és per a subscriptors": the smallest ancestor
+  // that also holds the subscribe / sign-in buttons, without being (or holding) the article.
+  function textWalls(holdsArticle) {
+    const found = new Set();
+    for (const el of document.body.querySelectorAll('h1,h2,h3,h4,h5,h6,p,span,strong,div,a,button,section,aside')) {
+      const own = el.textContent || '';
+      if (own.length > 400 || !WALL_TEXT.test(own) || !isVisible(el)) continue;
+      if (el.closest('nav, header, footer, [role="navigation"]')) continue;
+      // a sentence inside the story itself ("…a subscribers-only service…") is not a wall
+      const para = el.closest('p');
+      if (para && textLen(para.textContent) > 200) continue;
+      let box = el, n = el.parentElement;
+      for (let d = 0; n && n !== document.body && d < 8; d++, n = n.parentElement) {
+        if (holdsArticle(n) || textLen(n.textContent) > 3000 || n.querySelectorAll('p').length > 12) break;
+        box = n;
+        if (n.querySelectorAll('a[href], button').length >= 1 && textLen(n.textContent) > textLen(el.textContent) + 20) break;
+      }
+      if (!holdsArticle(box)) found.add(box);
+    }
+    // keep only the outermost boxes
+    return [...found].filter(b => ![...found].some(o => o !== b && o.contains(b)));
+  }
+
+  // Is a wall still on screen? (used to never report "unlocked" while one is visible)
+  function wallStillVisible() {
+    const article = mainArticle();
+    const holdsArticle = el => !!article && (el === article || el.contains(article));
+    return textWalls(holdsArticle).some(isVisible);
+  }
+
+  // Sites often put the wall back after it's removed: keep cleaning for a while.
+  let guard = null;
+  function guardAfterUnlock(ms = 20000) {
+    if (guard) guard.disconnect();
+    let pending = false, runs = 0;
+    guard = new MutationObserver(() => {
+      if (pending || runs > 25) return;
+      pending = true;
+      setTimeout(() => { pending = false; runs++; try { unlockInPlace(); } catch { /* ignore */ } }, 700);
+    });
+    guard.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+    setTimeout(() => { if (guard) { guard.disconnect(); guard = null; } }, ms);
   }
 
   function mainArticle() {
@@ -578,6 +650,7 @@ body{margin:0} .wrap{position:static;min-height:100vh}
       const now = Math.max(visible, best?.length || 0);
       if (afterCleanReload && !forceReader && now >= MIN_CHARS && now > prevLen * 1.3) {
         if (best && better) { hideToast(); openReader(best); }
+        else if (wallStillVisible() && best && best.length >= MIN_CHARS) { hideToast(); openReader(best); }
         else toast('Unlocked ✓ — reloaded without cookies and paywall scripts', { actions: [
           { label: 'Reader view', primary: true, onClick: () => { hideToast(); unlock({ forceReader: true }); } }] });
         await send({ type: 'UNLOCK_RESULT', ok: true, how: 'reload', afterCleanReload });
@@ -596,7 +669,15 @@ body{margin:0} .wrap{position:static;min-height:100vh}
       const revealedText = visible >= MIN_CHARS && visible > before * 1.3;
       const overlayOnly = inPlace.overlay > 0 && inPlace.inline === 0 && visible >= 2000;
       const complete = declared >= 300 && visible >= declared * 0.85 && (inPlace.overlay > 0 || inPlace.revealed > 0);
+      // a wall still on screen means the page put it back or we missed it: show the text in the reader instead
+      if ((revealedText || overlayOnly || complete) && wallStillVisible() && best && best.length >= MIN_CHARS) {
+        hideToast();
+        openReader(best);
+        await send({ type: 'UNLOCK_RESULT', ok: true, how: best.source, afterCleanReload });
+        return { ok: true, how: best.source };
+      }
       if (revealedText || overlayOnly || complete) {
+        guardAfterUnlock();
         toast('Paywall overlay removed ✓', { actions: [{ label: 'Reader view', primary: true, onClick: () => { hideToast(); unlock({ forceReader: true }); } }] });
         await send({ type: 'UNLOCK_RESULT', ok: true, how: 'in-place', afterCleanReload });
         return { ok: true, how: 'in-place' };
@@ -615,6 +696,6 @@ body{margin:0} .wrap{position:static;min-height:100vh}
     }
   }
 
-  globalThis.PWR = { WALL_SELECTORS, NEGATIVE, unlock, openReader, closeReader, toast, hideToast, listenText, readLaterSnapshot,
+  globalThis.PWR = { WALL_SELECTORS, WALL_TEXT, NEGATIVE, unlock, openReader, closeReader, toast, hideToast, listenText, readLaterSnapshot,
                      _test: { structuredCandidates, readabilityCandidate, sanitize } };
 })();

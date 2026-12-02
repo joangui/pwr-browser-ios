@@ -18,7 +18,11 @@
     /has (alcanzado|agotado) (el l[ií]mite de )?(tus )?(art[ií]culos|noticias) gratu/i, /solo para suscriptores/i,
     /r[ée]serv[ée] aux abonn[ée]s/i, /abonnez-vous pour (lire|continuer)/i, /la suite est r[ée]serv[ée]e/i,
     /nur f[üu]r abonnenten/i, /jetzt (weiterlesen|abonnieren und weiterlesen)/i, /mit (\w+\+|plus) weiterlesen/i,
-    /abbonati per (continuare|leggere)/i, /riservato agli abbonati/i, /exclusivo para assinantes/i
+    /abbonati per (continuare|leggere)/i, /riservato agli abbonati/i, /exclusivo para assinantes/i,
+    /(aquest|aquesta) (article|not[ií]cia|contingut|entrevista|reportatge) (és|es) (només |exclusiu )?per a (subscriptors|abonats|socis)/i,
+    /(este|esta) (art[ií]culo|noticia|contenido|entrevista|reportaje) es (solo |sólo )?para (suscriptores|abonados|socios)/i,
+    /this (article|story) is for subscribers/i, /ja ets (subscriptor|subscriptora|soci|abonat)\?\s*(accedeix|inicia)/i,
+    /ya eres (suscriptor|suscriptora|socio|abonado)\?\s*(accede|inicia|entra)/i
   ];
   const WEAK = [
     /to continue reading/i, /continue reading for free/i, /create a free account to (continue|read)/i,
