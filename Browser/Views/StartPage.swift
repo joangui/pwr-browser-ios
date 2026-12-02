@@ -33,6 +33,7 @@ struct StartPage: View {
     @EnvironmentObject var settings: AppSettings
     @EnvironmentObject var readingList: ReadingListStore
     @EnvironmentObject var updates: UpdateChecker
+    @EnvironmentObject var clipboard: ClipboardWatcher
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 4)
 
     var body: some View {
@@ -46,6 +47,11 @@ struct StartPage: View {
                         .font(.system(size: 30, weight: .bold, design: .rounded))
                 }
                 .padding(.top, 36)
+
+                if clipboard.hasLink {
+                    CopiedLinkCard(tab: tab)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
 
                 if let update = updates.banner, !tab.isPrivate {
                     UpdateBanner(update: update) { url in tab.load(url) }
@@ -137,7 +143,7 @@ struct StartPage: View {
         .contextMenu {
             if let url {
                 Button { TabManager.shared.openTab(url: url, select: false) } label: { Label("Open in New Tab", systemImage: "plus.square.on.square") }
-                Button { UIPasteboard.general.url = url } label: { Label("Copy Link", systemImage: "doc.on.doc") }
+                Button { ClipboardWatcher.copy(url) } label: { Label("Copy Link", systemImage: "doc.on.doc") }
             }
         }
     }
@@ -169,5 +175,43 @@ struct UpdateBanner: View {
         }
         .padding(14)
         .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+}
+
+/// "Link you copied": one tap opens a link copied in another app (WhatsApp, X, Mail…).
+/// Uses the system Paste button, so iOS doesn't ask for permission.
+struct CopiedLinkCard: View {
+    @ObservedObject var tab: BrowserTab
+    @EnvironmentObject var clipboard: ClipboardWatcher
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "link")
+                .font(.system(size: 18, weight: .semibold)).foregroundStyle(.orange)
+                .frame(width: 40, height: 40)
+                .background(Color.orange.opacity(0.14), in: Circle())
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Link you copied").font(.subheadline.weight(.semibold))
+                Text("Paste to open it here, without the paywall").font(.caption).foregroundStyle(.secondary).lineLimit(2)
+            }
+            Spacer(minLength: 4)
+            PasteButton(payloadType: String.self) { strings in
+                let text = strings.first ?? ""
+                Task { @MainActor in
+                    clipboard.markHandled()
+                    if let url = ClipboardWatcher.firstURL(in: text) { tab.load(url) } else if !text.isEmpty { tab.submit(text) }
+                }
+            }
+            .buttonBorderShape(.capsule)
+            .labelStyle(.titleAndIcon)
+            .tint(.orange)
+            Button { withAnimation { clipboard.markHandled() } } label: {
+                Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
+                    .frame(width: 28, height: 28)
+            }
+            .accessibilityLabel("Dismiss")
+        }
+        .padding(12)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }

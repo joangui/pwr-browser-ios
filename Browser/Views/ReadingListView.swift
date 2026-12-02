@@ -35,7 +35,7 @@ struct ReadingListView: View {
                         Button { readingList.setRead(item.id, !item.isRead) } label: {
                             Label(item.isRead ? "Mark as Unread" : "Mark as Read", systemImage: item.isRead ? "circle" : "checkmark.circle")
                         }
-                        Button { UIPasteboard.general.url = item.url } label: { Label("Copy Link", systemImage: "doc.on.doc") }
+                        Button { ClipboardWatcher.copy(item.url) } label: { Label("Copy Link", systemImage: "doc.on.doc") }
                         Button { ShareSheet.present([item.url]) } label: { Label("Share…", systemImage: "square.and.arrow.up") }
                         Button(role: .destructive) { readingList.remove(item.id) } label: { Label("Delete", systemImage: "trash") }
                     }

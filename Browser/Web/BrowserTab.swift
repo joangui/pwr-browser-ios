@@ -28,6 +28,8 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
     private var activeCleanList: WKContentRuleList?
     /// Content-blocker files currently attached to this tab (see ContentBlocker.configure).
     var appliedBlockers: Set<String> = []
+    /// A restored tab keeps its page here and loads it the first time it's shown (like Safari).
+    private(set) var pendingRestore: URL?
     private var bag = Set<AnyCancellable>()
 
     /// Safari's user agent: sites (and Google sign-in) treat the app like Safari, not an embedded web view.
@@ -110,7 +112,27 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
 
     func load(_ url: URL) {
         showsStartPage = false
-        webView.load(URLRequest(url: url))
+        pendingRestore = nil
+        if self.url == nil { self.url = url }
+        let request = URLRequest(url: url)
+        // Don't start before the ad / tracker lists are attached (they load from cache in a moment
+        // after launch), but never hold a page back for more than a couple of seconds.
+        ContentBlocker.shared.whenReady(timeout: 2) { [weak self] in
+            guard let self else { return }
+            ContentBlocker.shared.configure(self, for: url)
+            self.webView.load(request)
+        }
+    }
+
+    /// Restored from the last session: shows as that page, but loads only when the tab is opened.
+    func restore(_ url: URL) {
+        pendingRestore = url
+        self.url = url
+        showsStartPage = false
+    }
+
+    func activateIfNeeded() {
+        if let url = pendingRestore { load(url) }
     }
 
     func submit(_ text: String) {
@@ -120,6 +142,7 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
     }
 
     func reload() {
+        if pendingRestore != nil { activateIfNeeded(); return }
         if url == nil { webView.scrollView.refreshControl?.endRefreshing(); return }
         webView.reload()
     }
@@ -161,6 +184,27 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
     }
     func unlockPaywall() { paywall = .working; dispatch(["type": "UNLOCK_NOW"]) }
     func readerView() { dispatch(["type": "UNLOCK_NOW", "reader": true]) }
+
+    /// Runs JavaScript in Obert's isolated world and returns the result (nil on error).
+    func evaluate(_ js: String, _ args: [String: Any] = [:]) async -> Any? {
+        await withCheckedContinuation { (cont: CheckedContinuation<Any?, Never>) in
+            webView.callAsyncJavaScript(js, arguments: args, in: nil, in: PaywallBridge.world) { result in
+                switch result {
+                case .success(let v): cont.resume(returning: v is NSNull ? nil : v)
+                case .failure: cont.resume(returning: nil)
+                }
+            }
+        }
+    }
+
+    /// Waits (up to `timeout` seconds) until the page has finished loading.
+    func waitUntilLoaded(timeout: Double = 15) async {
+        let start = Date()
+        try? await Task.sleep(nanoseconds: 600_000_000)
+        while (webView.isLoading || pendingRestore != nil) && Date().timeIntervalSince(start) < timeout {
+            try? await Task.sleep(nanoseconds: 300_000_000)
+        }
+    }
 
     /// "Hide an Element…": the next tap on the page picks what to hide on this site.
     func startElementPicker() {
@@ -339,6 +383,8 @@ extension BrowserTab: WKUIDelegate {
         guard let manager else { return nil }
         let tab = manager.openTab(url: nil, configuration: configuration, isPrivate: isPrivate, select: true)
         tab.showsStartPage = false
+        // WebKit gives the new tab the opener's content controller: its lists are already attached
+        tab.appliedBlockers = appliedBlockers
         return tab.webView
     }
 
@@ -380,7 +426,7 @@ extension BrowserTab: WKUIDelegate {
                 self.manager?.openTab(url: link, isPrivate: true, select: true)
             }
             let copy = UIAction(title: "Copy Link", image: UIImage(systemName: "doc.on.doc")) { _ in
-                UIPasteboard.general.url = link
+                ClipboardWatcher.copy(link)
             }
             let share = UIAction(title: "Share…", image: UIImage(systemName: "square.and.arrow.up")) { _ in
                 ShareSheet.present([link])

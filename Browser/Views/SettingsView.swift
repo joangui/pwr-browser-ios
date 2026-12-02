@@ -15,6 +15,11 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    NavigationLink { AISettingsView() } label: { Label("AI Assistant", systemImage: "sparkles") }
+                    NavigationLink { OpenLinksHelpView() } label: { Label("Open Links from Other Apps", systemImage: "link") }
+                }
+
                 Section("Search") {
                     Picker("Search Engine", selection: $settings.searchEngine) {
                         ForEach(SearchEngine.allCases) { Text($0.name).tag($0) }

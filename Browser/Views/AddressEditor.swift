@@ -47,6 +47,7 @@ struct AddressEditor: View {
     @Binding var isPresented: Bool
     @EnvironmentObject var settings: AppSettings
     @StateObject private var model = SuggestionModel()
+    @EnvironmentObject var clipboard: ClipboardWatcher
     @State private var text = ""
     @FocusState private var focused: Bool
 
@@ -56,6 +57,24 @@ struct AddressEditor: View {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if text.isEmpty, let url = tab.url, !tab.showsStartPage {
                         currentPageRow(url)
+                    }
+                    if text.isEmpty, clipboard.hasLink {
+                        HStack(spacing: 12) {
+                            Image(systemName: "link").foregroundStyle(.orange).frame(width: 22)
+                            Text("Link you copied").font(.subheadline.weight(.semibold))
+                            Spacer()
+                            PasteButton(payloadType: String.self) { strings in
+                                let pasted = strings.first ?? ""
+                                Task { @MainActor in
+                                    clipboard.markHandled()
+                                    if let url = ClipboardWatcher.firstURL(in: pasted) { tab.load(url) } else { tab.submit(pasted) }
+                                    isPresented = false
+                                }
+                            }
+                            .buttonBorderShape(.capsule)
+                            .tint(.orange)
+                        }
+                        .padding(.horizontal, 20).padding(.vertical, 10)
                     }
                     if !model.search.isEmpty {
                         sectionHeader("\(settings.searchEngine.name) Search")
@@ -101,6 +120,7 @@ struct AddressEditor: View {
         }
         .background(Color(.systemBackground).ignoresSafeArea())
         .onAppear {
+            clipboard.check()
             text = URLInput.searchQuery(in: tab.url) ?? (tab.showsStartPage ? "" : (tab.url?.absoluteString ?? ""))
             focused = true
         }
@@ -120,7 +140,7 @@ struct AddressEditor: View {
                 Text(url.absoluteString).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
-            Button { UIPasteboard.general.url = url; Haptics.success() } label: { Image(systemName: "doc.on.doc") }
+            Button { ClipboardWatcher.copy(url); Haptics.success() } label: { Image(systemName: "doc.on.doc") }
             Button { ShareSheet.present([url]) } label: { Image(systemName: "square.and.arrow.up") }
         }
         .padding(14)

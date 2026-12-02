@@ -2,7 +2,7 @@ import SwiftUI
 import WebKit
 
 enum BrowserSheet: String, Identifiable {
-    case bookmarks, readingList, history, downloads, settings, addBookmark
+    case bookmarks, readingList, history, downloads, settings, addBookmark, ai
     var id: String { rawValue }
 }
 
@@ -53,6 +53,11 @@ struct BrowserView: View {
             case .downloads: LibraryView(initial: .downloads, onOpen: open)
             case .settings: SettingsView()
             case .addBookmark: AddBookmarkView(title: tabs.selected?.title ?? "", url: tabs.selected?.url)
+            case .ai:
+                AIPanel()
+                    .presentationDetents([.medium, .large])
+                    .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+                    .presentationDragIndicator(.visible)
             }
         }
         .overlay(alignment: .top) {
@@ -105,6 +110,7 @@ struct BrowserView: View {
         }
         if args.contains("-showSettings") { sheet = .settings }
         if args.contains("-showBookmarks") { sheet = .bookmarks }
+        if args.contains("-showAI") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { sheet = .ai } }
         if args.contains("-demoReadingList") {
             let demo = [("http://127.0.0.1:8080/jsonld", "The quiet return of the night train"),
                         ("https://en.wikipedia.org/wiki/Barcelona", "Barcelona"),

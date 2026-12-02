@@ -8,7 +8,9 @@ final class TabManager: ObservableObject {
 
     @Published private(set) var tabs: [BrowserTab] = []
     @Published private(set) var privateTabs: [BrowserTab] = []
-    @Published var selectedID: UUID?
+    @Published var selectedID: UUID? {
+        didSet { selected?.activateIfNeeded() }
+    }
     /// Recently closed normal tabs, newest first (kept across launches).
     @Published private(set) var recentlyClosed: [ClosedTab] = []
     /// The last closed tab object, so "Undo" brings it back with its back/forward history.
@@ -171,7 +173,7 @@ final class TabManager: ObservableObject {
             guard let u = URL(string: s) else { continue }
             let tab = BrowserTab(isPrivate: false)
             tab.manager = self
-            tab.load(u)
+            tab.restore(u)      // loads when first shown, so launch stays fast
             tabs.append(tab)
         }
         let idx = UserDefaults.standard.integer(forKey: "session.index")
