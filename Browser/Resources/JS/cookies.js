@@ -62,8 +62,19 @@
   };
   const query = (root, sel) => { try { return [...root.querySelectorAll(sel)]; } catch { return []; } };
 
+  // "Subscribe" / newsletter / app pop-ups: their own "not now" buttons.
+  const DISMISS = new RegExp('^(' + [
+    'ahora no', 'ara no', 'not now', 'no,? gracias', 'no,? gràcies', 'no,? thanks', 'no thank you', 'non merci', 'no grazie',
+    'más tarde', 'mas tarde', 'quizás más tarde', 'més tard', 'potser més tard', 'maybe later', 'later', 'remind me later',
+    'en otro momento', 'en un altre moment', 'no me interesa', "no m'interessa", 'not interested',
+    'seguir leyendo', 'continuar leyendo', 'seguir llegint', 'continuar llegint', 'continua llegint', 'continue reading',
+    'cerrar', 'tancar', 'close', 'fermer', 'chiudi', 'schließen', 'dismiss', 'skip', 'saltar', 'omitir'
+  ].join('|') + ')$', 'i');
+  const PROMO = /suscr[ií]b|subscri[bu]|suscripci|subscripci|abonn|abbona|socio|premium|oferta|offer|newsletter|butllet|bolet[ií]n|notificaci|notifications|descarga la app|download the app|regístrate|registra't|sign up|crea (una|tu) cuenta|crea un compte/i;
+  const PROMO_FRAME = /tinypass|piano\.io|poool|zephr|marfeel|pelcro|laterpay|wallkit/i;
+
   const handled = new WeakSet();
-  let enabled = true, acted = 0, observer = null;
+  let enabled = true, nags = true, acted = 0, observer = null;
 
   function clickFirst(root, selectors) {
     for (const sel of selectors) {
@@ -138,15 +149,76 @@
 
   // Consent dialogs served from their own domain inside an iframe (Sourcepoint, TrustArc…).
   function handleFrame() {
-    if (!/consent|privacy|cmp|sourcepoint|sp-prod|trustarc|truste|cookie|didomi|onetrust|usercentrics|quantcast/i.test(host + location.pathname)) return;
-    if (clickByText(document)) done('iframe');
+    if (enabled && /consent|privacy|cmp|sourcepoint|sp-prod|trustarc|truste|cookie|didomi|onetrust|usercentrics|quantcast/i.test(host + location.pathname)) {
+      if (clickByText(document)) done('iframe');
+    }
+    // subscription offers rendered by paywall vendors inside their own iframe
+    if (nags && PROMO_FRAME.test(host)) {
+      const btn = dismissButtons(document)[0];
+      if (btn) { handled.add(btn); btn.click(); done('promo-frame'); }
+    }
+  }
+
+  function dismissLabel(el) {
+    const raw = el.tagName === 'INPUT' ? el.value : el.textContent;
+    if (raw && raw.length > 40) return '';
+    return norm(raw) || norm(el.getAttribute('aria-label')) || norm(el.getAttribute('title'));
+  }
+
+  // A link to another page isn't a "close" button: don't follow it.
+  function navigates(el) {
+    if (el.tagName !== 'A') return false;
+    const href = el.getAttribute('href') || '';
+    if (!href || href === '#' || href.startsWith('#') || /^javascript:/i.test(href)) return false;
+    try { const u = new URL(href, location.href); return u.pathname !== location.pathname || u.host !== location.host; } catch { return true; }
+  }
+
+  function dismissButtons(root) {
+    return query(root, CLICKABLE).filter(el => !handled.has(el) && DISMISS.test(dismissLabel(el)) && !navigates(el) && visible(el));
+  }
+
+  function overlayAncestor(el) {
+    let n = el.parentElement, depth = 0;
+    while (n && n !== document.body && n !== document.documentElement && depth++ < 14) {
+      const pos = getComputedStyle(n).position;
+      if (pos === 'fixed' || pos === 'sticky' || n.tagName === 'DIALOG' ||
+          n.getAttribute('role') === 'dialog' || n.getAttribute('aria-modal') === 'true') return n;
+      n = n.parentElement;
+    }
+    return null;
+  }
+
+  // Subscribe / newsletter / app pop-ups and bottom sheets: press their own "not now".
+  function handleNags() {
+    for (const btn of dismissButtons(document)) {
+      const box = overlayAncestor(btn);
+      if (!box) continue;
+      const text = box.textContent || '';
+      if (text.length > 3000 || !PROMO.test(text)) continue;
+      handled.add(btn);
+      btn.click();
+      done('promo');
+      setTimeout(() => { if (visible(box)) hide(box); }, 900);
+    }
+  }
+
+  // Elements the user hid with "Hide an Element…" on this site.
+  function applyHidden(selectors) {
+    if (!selectors || !selectors.length) return;
+    const style = document.createElement('style');
+    style.id = 'obert-hidden';
+    style.textContent = selectors.map(sel => `${sel}{display:none!important}`).join('\n');
+    (document.head || document.documentElement).appendChild(style);
+    setTimeout(() => unlockScroll(), 300);
   }
 
   function pass() {
-    if (!enabled) return;
     try {
       if (inFrame) handleFrame();
-      else { handleKnown(); handleGeneric(); }
+      else {
+        if (enabled) { handleKnown(); handleGeneric(); }
+        if (nags) handleNags();
+      }
     } catch { /* never break the page */ }
   }
 
@@ -154,26 +226,32 @@
   function schedule() {
     if (scheduled) return;
     scheduled = true;
-    setTimeout(() => { scheduled = false; pass(); }, 350);
+    setTimeout(() => { scheduled = false; pass(); }, 600);
   }
 
   function start() {
+    if (!enabled && !nags) return;
     pass();
     observer = new MutationObserver(schedule);
     observer.observe(document.documentElement, { childList: true, subtree: true });
-    // banners show up in the first seconds; stop watching after that to stay light
-    setTimeout(() => { observer && observer.disconnect(); observer = null; }, 20000);
+    // cookie banners show up in the first seconds; offers can come later (on scroll, after a while)
+    setTimeout(() => { observer && observer.disconnect(); observer = null; }, nags ? 180000 : 20000);
     [800, 2000, 4000, 8000].forEach(t => setTimeout(pass, t));
   }
 
   const h = window.webkit?.messageHandlers?.obert;
   if (h) {
     h.postMessage({ type: 'GET_SETTINGS' })
-      .then(s => { enabled = !s || s.cookieBanners !== false; if (enabled) start(); })
+      .then(s => {
+        enabled = !s || s.cookieBanners !== false;
+        nags = !s || s.annoyances !== false;
+        if (!inFrame && s && s.hidden) applyHidden(s.hidden);
+        start();
+      })
       .catch(() => start());
   } else {
     start();
   }
 
-  globalThis.__obertCookieTest = { REJECT, norm, labelOf };
+  globalThis.__obertCookieTest = { REJECT, DISMISS, PROMO, norm, labelOf };
 })();

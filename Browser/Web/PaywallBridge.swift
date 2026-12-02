@@ -10,7 +10,7 @@ final class PaywallBridge: NSObject, WKScriptMessageHandlerWithReply {
     static let handlerName = "obert"
 
     static let scriptSource: String = {
-        ["shim", "Readability", "unlock", "detector"].compactMap { name -> String? in
+        ["shim", "Readability", "unlock", "detector", "picker"].compactMap { name -> String? in
             guard let url = Bundle.main.url(forResource: name, withExtension: "js", subdirectory: "JS")
                     ?? Bundle.main.url(forResource: name, withExtension: "js") else { return nil }
             return try? String(contentsOf: url, encoding: .utf8)
@@ -53,7 +53,16 @@ final class PaywallBridge: NSObject, WKScriptMessageHandlerWithReply {
         case "GET_SETTINGS":
             return (["mode": settings.paywallMode.rawValue, "countdown": settings.countdown,
                      "cleanFetch": settings.cleanFetch, "cleanReload": settings.cleanReload,
-                     "cookieBanners": settings.dismissCookieBanners, "reader": settings.readerPrefs], nil)
+                     "cookieBanners": settings.dismissCookieBanners, "reader": settings.readerPrefs,
+                     "annoyances": settings.hideAnnoyances && !settings.isBlockingDisabled(tab?.url),
+                     "hidden": settings.hiddenSelectors(for: tab?.url)], nil)
+
+        case "SAVE_HIDDEN":
+            if let selector = body["selector"] as? String, !selector.isEmpty {
+                settings.addHidden(selector, for: tab?.url)
+                tab?.manager?.flash("Hidden on this site", systemImage: "eye.slash")
+            }
+            return (["ok": true], nil)
 
         case "SAVE_READER_PREFS":
             if let prefs = body["prefs"] as? [String: Any] { settings.updateReaderPrefs(prefs) }

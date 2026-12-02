@@ -64,10 +64,11 @@ struct SettingsView: View {
                     Toggle("Hide Pop-ups and Social Widgets", isOn: $settings.hideAnnoyances)
                     Toggle("Dismiss Cookie Banners", isOn: $settings.dismissCookieBanners)
                     NavigationLink("Blocking Off On (\(settings.blockingDisabledSites.count))") { BlockingOffSitesView() }
+                    NavigationLink("Hidden Elements (\(settings.hiddenElements.values.reduce(0) { $0 + $1.count }))") { HiddenElementsView() }
                 } header: {
                     Text("Ads and Banners")
                 } footer: {
-                    Text("Uses EasyList, EasyList Spanish, EasyPrivacy and Fanboy’s pop-up lists (\(ContentBlocker.shared.totalRules.formatted()) rules, updated \(ContentBlocker.shared.listsDate)). If a site doesn’t work, turn blocking off for it from the Aa menu.")
+                    Text("Uses EasyList, EasyList Spanish, EasyPrivacy and Fanboy’s pop-up lists (\(ContentBlocker.shared.totalRules.formatted()) rules, updated \(ContentBlocker.shared.listsDate)). “Hide Pop-ups” also answers subscription and newsletter offers with their own “Not now”. Anything still in the way: Aa › Hide an Element…. If a site doesn’t work, turn blocking off for it from the Aa menu.")
                 }
 
                 Section {
@@ -188,6 +189,35 @@ struct ExcludedSitesView: View {
         if s.hasPrefix("www.") { s.removeFirst(4) }
         if !s.isEmpty && !settings.excludedSites.contains(s) { settings.excludedSites.append(s) }
         newSite = ""
+    }
+}
+
+struct HiddenElementsView: View {
+    @EnvironmentObject var settings: AppSettings
+
+    var body: some View {
+        List {
+            ForEach(settings.hiddenElements.keys.sorted(), id: \.self) { site in
+                Section(site) {
+                    ForEach(settings.hiddenElements[site] ?? [], id: \.self) { sel in
+                        Text(sel).font(.caption.monospaced()).lineLimit(2)
+                    }
+                    .onDelete { offsets in
+                        var list = settings.hiddenElements[site] ?? []
+                        list.remove(atOffsets: offsets)
+                        settings.hiddenElements[site] = list.isEmpty ? nil : list
+                    }
+                }
+            }
+        }
+        .overlay {
+            if settings.hiddenElements.isEmpty {
+                ContentUnavailableView("Nothing Hidden", systemImage: "eye.slash",
+                                       description: Text("On any page, use Aa › Hide an Element… and tap what you want gone. It stays hidden on that site."))
+            }
+        }
+        .navigationTitle("Hidden Elements")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

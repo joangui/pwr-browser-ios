@@ -214,6 +214,15 @@ struct AddressPill: View {
                 }
             }
             Section {
+                Button { tab.startElementPicker() } label: { Label("Hide an Element…", systemImage: "eye.slash") }
+                if !settings.hiddenSelectors(for: tab.url).isEmpty {
+                    Button {
+                        settings.clearHidden(for: tab.url)
+                        tab.webView.reload()
+                    } label: {
+                        Label("Show Hidden Elements (\(settings.hiddenSelectors(for: tab.url).count))", systemImage: "eye")
+                    }
+                }
                 Button {
                     settings.toggleBlocking(tab.url)
                     tab.webView.reload()
