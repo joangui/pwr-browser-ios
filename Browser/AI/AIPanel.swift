@@ -16,7 +16,7 @@ struct AIPanel: View {
                 if !config.hasChosen {
                     AISetupView()
                 } else if config.mode == .account {
-                    AIWebPanel(provider: config.provider)
+                    AIWebPanel(provider: config.provider, detent: $detent)
                 } else if !config.hasKey(for: config.provider) {
                     AIKeyForm(provider: config.provider, compact: true)
                 } else {
@@ -465,7 +465,10 @@ final class AIWebSessions: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        if let p = provider(of: webView) { update(p) { $0.error = nil } }
+        if let p = provider(of: webView) {
+            update(p) { $0.error = nil }
+            if compact[p] == true { setCompact(true, for: p) }
+        }
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
@@ -489,8 +492,71 @@ final class AIWebSessions: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
     /// (only ever because you tapped Send in Obert). Returns false if the box wasn't found.
     enum InsertResult { case sent, filled, signIn, noBox }
 
+    // MARK: Half-height view
+
+    private var compact: [AIProvider: Bool] = [:]
+
+    /// In the half-height panel, hides the site's own top bar and message box (Obert's box is right
+    /// below) so the conversation gets the room, and keeps the newest message in view.
+    func setCompact(_ on: Bool, for p: AIProvider) {
+        compact[p] = on
+        guard let v = views[p] else { return }
+        v.callAsyncJavaScript(Self.compactJS, arguments: ["c": on], in: nil, in: world, completionHandler: nil)
+    }
+
+    private static let compactJS = """
+    const W = window;
+    W.__obertCompact = c;
+    if (!W.__obertHide) {
+      const mark = (el, hide) => {
+        if (hide) {
+          if (!el.hasAttribute('data-obert-hid')) {
+            el.setAttribute('data-obert-hid', el.style.getPropertyValue('display') || '');
+            el.style.setProperty('display', 'none', 'important');
+          }
+        } else if (el.hasAttribute('data-obert-hid')) {
+          const d = el.getAttribute('data-obert-hid');
+          el.style.removeProperty('display');
+          if (d) el.style.setProperty('display', d);
+          el.removeAttribute('data-obert-hid');
+        }
+      };
+      const targets = () => {
+        const out = [...document.querySelectorAll('header, [data-testid="page-header"], top-bar-actions')]
+          .filter(e => e.hasAttribute('data-obert-hid') || e.getBoundingClientRect().top < 120);
+        const box = document.querySelector('div.ProseMirror[contenteditable="true"], #prompt-textarea, rich-textarea');
+        const form = box && box.closest('fieldset, form, input-container, .input-area-container');
+        if (form) out.push(form);
+        return out;
+      };
+      W.__obertHide = () => {
+        const auth = /login|signin|sign-in|auth|accounts\\./i.test(location.href);
+        const hide = W.__obertCompact && !W.__obertPause && !auth;
+        if (hide) targets().forEach(e => mark(e, true));
+        else document.querySelectorAll('[data-obert-hid]').forEach(e => mark(e, false));
+      };
+      W.__obertLatest = () => {
+        const m = document.querySelectorAll('[data-testid="user-message"], .font-claude-response, [data-message-author-role], user-query, model-response');
+        const last = m[m.length - 1];
+        if (last) last.scrollIntoView({ block: 'end' });
+      };
+      let t;
+      new MutationObserver(() => { clearTimeout(t); t = setTimeout(W.__obertHide, 120); })
+        .observe(document.documentElement, { childList: true, subtree: true });
+      document.addEventListener('touchstart', () => { W.__obertFollowUntil = 0; }, { passive: true, capture: true });
+      setInterval(() => { if (W.__obertCompact && Date.now() < (W.__obertFollowUntil || 0)) W.__obertLatest(); }, 800);
+    }
+    W.__obertHide();
+    setTimeout(W.__obertLatest, 300);
+    return true;
+    """
+
     func insert(_ text: String, into p: AIProvider, send: Bool) async -> InsertResult {
         let js = """
+        const W = window;
+        W.__obertPause = true;              // show the site's message box while typing into it
+        if (W.__obertHide) W.__obertHide();
+        const run = async () => {
         const signIn = /login|signin|sign-in|auth|accounts\\./i.test(location.href);
         const sels = ['div.ProseMirror[contenteditable="true"]', '#prompt-textarea', 'rich-textarea .ql-editor',
                       '.ql-editor[contenteditable="true"]', 'div[contenteditable="true"][role="textbox"]', 'div[contenteditable="true"]', 'textarea'];
@@ -519,6 +585,12 @@ final class AIWebSessions: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
           if (btn) { btn.click(); return 'sent'; }
         }
         return 'filled';
+        };
+        const r = await run();
+        W.__obertPause = (r === 'filled');  // leave it visible when the user still has to tap send
+        if (r === 'sent') W.__obertFollowUntil = Date.now() + 120000;
+        if (W.__obertHide) setTimeout(W.__obertHide, 600);
+        return r;
         """
         let v = webView(for: p)
         let result: Any? = await withCheckedContinuation { cont in
@@ -569,6 +641,7 @@ struct AIWebView: UIViewRepresentable {
 /// the page you're reading (unless you switch it off) and sends it to the chat.
 struct AIWebPanel: View {
     let provider: AIProvider
+    @Binding var detent: PresentationDetent
     @ObservedObject var tabs = TabManager.shared
     @ObservedObject var sessions = AIWebSessions.shared
     @ObservedObject var config = AIConfig.shared
@@ -606,8 +679,16 @@ struct AIWebPanel: View {
             }
         }
         .animation(.easeInOut, value: note)
-        .onAppear { attachToken = UUID() }
+        .animation(.easeInOut(duration: 0.2), value: compact)
+        .onAppear {
+            attachToken = UUID()
+            sessions.setCompact(compact, for: provider)
+        }
+        .onChange(of: detent) { _, _ in sessions.setCompact(compact, for: provider) }
     }
+
+    /// Half-height panel: no room for the site's own top bar or the suggestion chips.
+    private var compact: Bool { detent != .large }
 
     private func errorCard(_ error: String) -> some View {
         VStack(spacing: 10) {
@@ -626,20 +707,7 @@ struct AIWebPanel: View {
 
     private var composer: some View {
         VStack(spacing: 8) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(suggestions, id: \.self) { s in
-                        Button { Task { await send(s) } } label: {
-                            Text(s).font(.footnote.weight(.medium))
-                                .padding(.horizontal, 12).padding(.vertical, 7)
-                                .background(Color(.secondarySystemBackground), in: Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(!hasPage)
-                    }
-                }
-                .padding(.horizontal, 12)
-            }
+            if !compact { chips }
             HStack(alignment: .bottom, spacing: 8) {
                 Button { includePage.toggle() } label: {
                     Image(systemName: includePage && hasPage ? "doc.text.fill" : "doc.text")
@@ -674,6 +742,23 @@ struct AIWebPanel: View {
         }
         .padding(.top, 8).padding(.bottom, 10)
         .background(.bar)
+    }
+
+    private var chips: some View {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(suggestions, id: \.self) { s in
+                        Button { Task { await send(s) } } label: {
+                            Text(s).font(.footnote.weight(.medium))
+                                .padding(.horizontal, 12).padding(.vertical, 7)
+                                .background(Color(.secondarySystemBackground), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!hasPage)
+                    }
+                }
+                .padding(.horizontal, 12)
+            }
     }
 
     /// Sends the question (and the page) to the provider's own app, or its site in a tab.
