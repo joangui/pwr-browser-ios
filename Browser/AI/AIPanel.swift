@@ -409,6 +409,9 @@ final class AIWebSessions: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
 
     private func provider(of webView: WKWebView) -> AIProvider? { views.first { $0.value === webView }?.key }
 
+    /// Runs in its own script world: sites with strict security policies (Gemini) can't block it.
+    private let world = WKContentWorld.world(name: "obert-ai")
+
     func reload(_ p: AIProvider) {
         update(p) { $0.error = nil }
         let v = webView(for: p)
@@ -421,11 +424,30 @@ final class AIWebSessions: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
         state[p] = nil
     }
 
-    // Sign-in pop-ups (Google, Apple…) open in the same view.
+    // Sign-in pop-ups (Google, Apple…) get a real window on top, so they can hand the sign-in
+    // back to the page that opened them (loading them in place breaks that: "error logging you in").
+    private var popups: [WKWebView] = []
+
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        if let url = navigationAction.request.url { webView.load(URLRequest(url: url)) }
-        return nil
+        let popup = WKWebView(frame: UIScreen.main.bounds, configuration: configuration)
+        popup.customUserAgent = BrowserTab.safariUserAgent
+        popup.uiDelegate = self
+        popup.navigationDelegate = self
+        popups.append(popup)
+        let vc = AIPopupController(webView: popup) { [weak self] in self?.closePopup(popup) }
+        if !UIApplication.present(vc) { popups.removeAll { $0 === popup }; return nil }
+        return popup
+    }
+
+    func webViewDidClose(_ webView: WKWebView) { closePopup(webView) }
+
+    private func closePopup(_ webView: WKWebView) {
+        guard popups.contains(where: { $0 === webView }) else { return }
+        popups.removeAll { $0 === webView }
+        var vc = UIApplication.topViewController
+        while let c = vc, !(c is AIPopupController) { vc = c.presentingViewController }
+        (vc as? AIPopupController)?.dismiss(animated: true)
     }
 
     // Links in answers open in a normal Obert tab; everything else (sign-in included) stays here.
@@ -465,13 +487,16 @@ final class AIWebSessions: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
 
     /// Puts text into the chat's message box and, if `send`, presses its send button
     /// (only ever because you tapped Send in Obert). Returns false if the box wasn't found.
-    func insert(_ text: String, into p: AIProvider, send: Bool) async -> Bool {
+    enum InsertResult { case sent, filled, signIn, noBox }
+
+    func insert(_ text: String, into p: AIProvider, send: Bool) async -> InsertResult {
         let js = """
+        const signIn = /login|signin|sign-in|auth|accounts\\./i.test(location.href);
         const sels = ['div.ProseMirror[contenteditable="true"]', '#prompt-textarea', 'rich-textarea .ql-editor',
                       '.ql-editor[contenteditable="true"]', 'div[contenteditable="true"][role="textbox"]', 'div[contenteditable="true"]', 'textarea'];
         let el = null;
         for (const s of sels) { el = document.querySelector(s); if (el) break; }
-        if (!el) return false;
+        if (!el) return signIn ? 'signin' : 'nobox';
         el.focus();
         if (el.tagName === 'TEXTAREA') {
           const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
@@ -485,7 +510,7 @@ final class AIWebSessions: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
             el.dispatchEvent(new InputEvent('input', { bubbles: true }));
           }
         }
-        if (!send) return true;
+        if (!send) return 'filled';
         await new Promise(r => setTimeout(r, 450));
         const buttons = ['#composer-submit-button', 'button[data-testid="send-button"]', 'button[aria-label="Send message"]',
                          'button[aria-label="Send Message"]', 'button.send-button', 'button[aria-label*="Send" i]', 'button[type="submit"]'];
@@ -493,20 +518,26 @@ final class AIWebSessions: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
           const btn = [...document.querySelectorAll(b)].find(x => !x.disabled && x.offsetParent !== null);
           if (btn) { btn.click(); return 'sent'; }
         }
-        return true;
+        return 'filled';
         """
         let v = webView(for: p)
         let result: Any? = await withCheckedContinuation { cont in
-            v.callAsyncJavaScript(js, arguments: ["t": text], in: nil, in: .page) { r in
+            v.callAsyncJavaScript(js, arguments: ["t": text], in: nil, in: world) { r in
                 cont.resume(returning: try? r.get())
             }
         }
-        let ok = (result as? Bool) == true || (result as? String) == "sent"
-        if !ok {
+        let r: InsertResult
+        switch result as? String {
+        case "sent": r = .sent
+        case "filled": r = .filled
+        case "signin": r = .signIn
+        default: r = .noBox
+        }
+        if r == .noBox || r == .signIn {
             UIPasteboard.general.string = text
             ClipboardWatcher.shared.markHandled()
         }
-        return ok
+        return r
     }
 }
 
@@ -544,6 +575,7 @@ struct AIWebPanel: View {
     @State private var input = ""
     @State private var includePage = true
     @State private var note: String?
+    @State private var attachToken = UUID()
     @FocusState private var focused: Bool
 
     private var hasPage: Bool { !(tabs.selected?.showsStartPage ?? true) }
@@ -556,6 +588,7 @@ struct AIWebPanel: View {
         VStack(spacing: 0) {
             ZStack(alignment: .top) {
                 AIWebView(provider: provider)
+                    .id(attachToken)          // the same web view is also used by Settings › Sign In
                 if load.loading && load.progress < 1 {
                     ProgressView(value: load.progress).tint(.orange)
                 }
@@ -573,6 +606,7 @@ struct AIWebPanel: View {
             }
         }
         .animation(.easeInOut, value: note)
+        .onAppear { attachToken = UUID() }
     }
 
     private func errorCard(_ error: String) -> some View {
@@ -630,6 +664,7 @@ struct AIWebPanel: View {
                 Menu {
                     Button { sessions.reload(provider) } label: { Label("Reload \(provider.name)", systemImage: "arrow.clockwise") }
                     Button { openInTab() } label: { Label("Open \(provider.name) in a Tab", systemImage: "safari") }
+                    Button { Task { await askInApp() } } label: { Label("Ask in the \(provider.name) App", systemImage: "arrow.up.forward.app") }
                     Button { config.setMode(.apiKey, for: provider) } label: { Label("Use an API Key Instead", systemImage: "key") }
                 } label: {
                     Image(systemName: "ellipsis.circle").font(.system(size: 22)).foregroundStyle(.secondary).frame(width: 30, height: 38)
@@ -639,6 +674,27 @@ struct AIWebPanel: View {
         }
         .padding(.top, 8).padding(.bottom, 10)
         .background(.bar)
+    }
+
+    /// Sends the question (and the page) to the provider's own app, or its site in a tab.
+    private func askInApp() async {
+        var q = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        if q.isEmpty { q = "Summarize this page" }
+        if includePage, let tab = tabs.selected, !tab.showsStartPage, let url = tab.url {
+            q += "\n\n\(tab.displayTitle)\n\(url.absoluteString)"
+            if let ctx = await AITools.pageContext(tab, max: 3000), let body = ctx["text"] as? String, !body.isEmpty { q += "\n\n\(body)" }
+        }
+        UIPasteboard.general.string = q
+        ClipboardWatcher.shared.markHandled()
+        var c: URLComponents
+        switch provider {
+        case .claude: c = URLComponents(string: "https://claude.ai/new")!; c.queryItems = [URLQueryItem(name: "q", value: q)]
+        case .chatgpt: c = URLComponents(string: "https://chatgpt.com/")!; c.queryItems = [URLQueryItem(name: "q", value: q)]
+        case .gemini: c = URLComponents(string: "https://gemini.google.com/app")!
+        }
+        guard let url = c.url else { return }
+        let opened = await UIApplication.shared.open(url, options: [.universalLinksOnly: true])
+        if !opened { TabManager.shared.openTab(url: url); UIApplication.shared.dismissAllSheets() }
     }
 
     private func openInTab() {
@@ -656,10 +712,14 @@ struct AIWebPanel: View {
             if let sel = ctx["selection"] as? String, !sel.isEmpty { text += "\nSelected text: \"\(sel)\"\n" }
             if let body = ctx["text"] as? String, !body.isEmpty { text += "\n\(body)" }
         }
-        let ok = await AIWebSessions.shared.insert(text, into: provider, send: true)
-        note = ok ? nil : "Couldn’t reach \(provider.name)’s message box — copied, paste it there"
-        if !ok {
-            try? await Task.sleep(nanoseconds: 3_000_000_000)
+        switch await AIWebSessions.shared.insert(text, into: provider, send: true) {
+        case .sent: note = nil
+        case .filled: note = "Added to the message — tap send in \(provider.name)"
+        case .signIn: note = "Sign in to \(provider.name) above first (your question is copied)"
+        case .noBox: note = "\(provider.name) isn’t ready yet — question copied, paste it in its box"
+        }
+        if note != nil {
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
             note = nil
         }
     }
@@ -689,16 +749,17 @@ struct AISettingsView: View {
             if config.mode == .account {
                 Section {
                     NavigationLink {
-                        AIWebView(provider: config.provider)
+                        AISignInView(provider: config.provider)
                             .navigationTitle("Sign in to \(config.provider.name)")
                             .navigationBarTitleDisplayMode(.inline)
                             .ignoresSafeArea(edges: .bottom)
+                            .onDisappear { AIWebSessions.shared.reload(config.provider) }
                     } label: {
                         Label("Sign In to \(config.provider.name)", systemImage: "person.crop.circle")
                     }
                     Button("Sign Out of \(config.provider.name)", role: .destructive) { confirmSignOut = true }
                 } footer: {
-                    Text("Your sign-in is kept in Obert like any website’s.")
+                    Text("Your sign-in is kept in Obert like any website’s. If Google sign-in fails, use “Continue with email” (you get a code by email).")
                 }
             } else {
                 Section {
@@ -767,4 +828,61 @@ extension UIApplication {
         let root = connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }.first
         root?.dismiss(animated: true)
     }
+}
+
+/// Window for sign-in pop-ups opened by the assistant's website.
+final class AIPopupController: UIViewController {
+    private let webView: WKWebView
+    private let onDone: () -> Void
+
+    init(webView: WKWebView, onDone: @escaping () -> Void) {
+        self.webView = webView
+        self.onDone = onDone
+        super.init(nibName: nil, bundle: nil)
+        modalPresentationStyle = .pageSheet
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .systemBackground
+        let bar = UINavigationBar()
+        bar.translatesAutoresizingMaskIntoConstraints = false
+        let item = UINavigationItem(title: "Sign In")
+        item.rightBarButtonItem = UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak self] _ in
+            self?.dismiss(animated: true) { self?.onDone() }
+        })
+        bar.items = [item]
+        webView.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(bar)
+        view.addSubview(webView)
+        NSLayoutConstraint.activate([
+            bar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            bar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            bar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            webView.topAnchor.constraint(equalTo: bar.bottomAnchor),
+            webView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            webView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            webView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        ])
+    }
+}
+
+/// Sign-in page in its own web view (same cookies as the panel), so it never takes the panel's view away.
+struct AISignInView: UIViewRepresentable {
+    let provider: AIProvider
+    func makeUIView(context: Context) -> WKWebView {
+        let c = WKWebViewConfiguration()
+        c.websiteDataStore = .default()
+        c.applicationNameForUserAgent = BrowserTab.safariAppName
+        c.preferences.javaScriptCanOpenWindowsAutomatically = true
+        let v = WKWebView(frame: .zero, configuration: c)
+        v.customUserAgent = BrowserTab.safariUserAgent
+        v.uiDelegate = AIWebSessions.shared          // sign-in pop-ups
+        v.allowsBackForwardNavigationGestures = true
+        v.load(URLRequest(url: provider.webURL))
+        return v
+    }
+    func updateUIView(_ v: WKWebView, context: Context) {}
 }
