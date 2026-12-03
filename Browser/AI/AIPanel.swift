@@ -491,7 +491,7 @@ final class AIWebSessions: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
 
     func insert(_ text: String, into p: AIProvider, send: Bool) async -> InsertResult {
         let js = """
-        const signIn = /login|signin|sign-in|auth|accounts\./i.test(location.href);
+        const signIn = /login|signin|sign-in|auth|accounts\\./i.test(location.href);
         const sels = ['div.ProseMirror[contenteditable="true"]', '#prompt-textarea', 'rich-textarea .ql-editor',
                       '.ql-editor[contenteditable="true"]', 'div[contenteditable="true"][role="textbox"]', 'div[contenteditable="true"]', 'textarea'];
         let el = null;
