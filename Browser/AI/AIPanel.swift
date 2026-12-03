@@ -596,16 +596,17 @@ final class AIWebSessions: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
         // Same search as when typing into it, so it's found on every page (new chat included).
         const sels = ['div.ProseMirror[contenteditable="true"]', '#prompt-textarea', 'rich-textarea', '.ql-editor[contenteditable="true"]',
                       'div[contenteditable="true"][role="textbox"]', 'div[contenteditable="true"]', 'textarea'];
-        let box = null;
+        const out = [];
         for (const s of sels) {
-          box = [...document.querySelectorAll(s)].find(e => !isMsg(e) && (e.hasAttribute('data-obert-hid') || e.closest('[data-obert-hid]') || e.getBoundingClientRect().height > 0));
-          if (box) break;
+          for (const box of document.querySelectorAll(s)) {
+            if (isMsg(box)) continue;
+            const hidden = box.closest('[data-obert-hid]');
+            const form = hidden || grow(box, 340) || box.closest('fieldset, form, input-container, .input-area-container') || box.parentElement;
+            if (form && !isMsg(form) && !out.includes(form)) out.push(form);
+          }
+          if (out.length) break;
         }
-        if (!box) return [];
-        const hidden = box.closest('[data-obert-hid]');
-        if (hidden) return [hidden];
-        const form = grow(box, 340) || box.closest('fieldset, form, input-container, .input-area-container') || box.parentElement;
-        return form && !isMsg(form) ? [form] : [];
+        return out;
       };
       W.__obertHide = () => {
         const auth = /login|signin|sign-in|auth|accounts\\./i.test(location.href);
@@ -618,9 +619,12 @@ final class AIWebSessions: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
         const last = m[m.length - 1];
         if (last) last.scrollIntoView({ block: 'end' });
       };
-      let t;
-      new MutationObserver(() => { clearTimeout(t); t = setTimeout(W.__obertHide, 120); })
-        .observe(document.documentElement, { childList: true, subtree: true });
+      // Throttled, not debounced: while an answer streams in the page never goes quiet,
+      // and the site may put its box back meanwhile.
+      let t = null;
+      new MutationObserver(() => { if (!t) t = setTimeout(() => { t = null; W.__obertHide(); }, 150); })
+        .observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
+      setInterval(() => W.__obertHide(), 1500);
       document.addEventListener('touchstart', () => { W.__obertFollowUntil = 0; }, { passive: true, capture: true });
       setInterval(() => { if (W.__obertCompact && Date.now() < (W.__obertFollowUntil || 0)) W.__obertLatest(); }, 800);
     }
