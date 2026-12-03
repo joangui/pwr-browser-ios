@@ -492,6 +492,41 @@ final class AIWebSessions: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
     /// (only ever because you tapped Send in Obert). Returns false if the box wasn't found.
     enum InsertResult { case sent, filled, signIn, noBox }
 
+    // MARK: One conversation per page
+
+    /// Which page (tab + address) each assistant's chat currently belongs to.
+    private var currentPage: [AIProvider: String] = [:]
+    /// The conversation started for a page, to come back to it.
+    private var chats: [String: URL] = [:]
+
+    private func isConversation(_ url: URL, _ p: AIProvider) -> Bool {
+        guard url.host == p.webURL.host else { return false }
+        let path = url.path
+        switch p {
+        case .claude: return path.hasPrefix("/chat/")
+        case .chatgpt: return path.hasPrefix("/c/") || path.contains("/c/")
+        case .gemini: return path.hasPrefix("/app/") && path.count > 6
+        }
+    }
+
+    /// Opens the conversation that belongs to this page, or a fresh one for a page not asked about yet.
+    func showChat(forPage page: String, provider p: AIProvider) {
+        guard currentPage[p] != page else { return }
+        let v = webView(for: p)
+        if let old = currentPage[p], let u = v.url, isConversation(u, p) { chats["\(p.rawValue)|\(old)"] = u }
+        currentPage[p] = page
+        let target = chats["\(p.rawValue)|\(page)"] ?? p.webURL
+        guard v.url != target else { return }
+        if v.url == nil && v.isLoading && target == p.webURL { return }   // already opening a new chat
+        v.load(URLRequest(url: target))
+    }
+
+    /// "New Chat" from the ⋯ menu: forget this page's conversation.
+    func newChat(_ p: AIProvider) {
+        if let page = currentPage[p] { chats["\(p.rawValue)|\(page)"] = nil }
+        webView(for: p).load(URLRequest(url: p.webURL))
+    }
+
     // MARK: Half-height view
 
     private var compact: [AIProvider: Bool] = [:]
@@ -521,12 +556,30 @@ final class AIWebSessions: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
           el.removeAttribute('data-obert-hid');
         }
       };
+      const MSG = '[data-testid="user-message"], .font-claude-response, [data-message-author-role], user-query, model-response, [data-testid*="conversation-turn"]';
+      const isMsg = e => !!(e.closest(MSG) || e.querySelector(MSG));
+      // The biggest box around `start` that still fits the limits.
+      const grow = (start, maxH) => {
+        let best = null;
+        for (let e = start; e && e !== document.body; e = e.parentElement) {
+          const r = e.getBoundingClientRect();
+          if (r.height > maxH || isMsg(e)) break;
+          if (r.width >= innerWidth * 0.85) best = e;
+        }
+        return best;
+      };
       const targets = () => {
         const out = [...document.querySelectorAll('header, [data-testid="page-header"], top-bar-actions')]
-          .filter(e => e.hasAttribute('data-obert-hid') || e.getBoundingClientRect().top < 120);
+          .filter(e => e.hasAttribute('data-obert-hid') || (e.getBoundingClientRect().top < 120 && !isMsg(e)));
+        // The site's own top bar: whatever sits at the very top, if it is a short bar of buttons.
+        const top = document.elementFromPoint(innerWidth / 2, 6);
+        const bar = top && grow(top, 130);
+        if (bar && bar.getBoundingClientRect().top <= 6 && bar.querySelector('button, a')
+            && (bar.innerText || '').length < 160) out.push(bar);
+        // The site's message box with its model / tool buttons.
         const box = document.querySelector('div.ProseMirror[contenteditable="true"], #prompt-textarea, rich-textarea');
-        const form = box && box.closest('fieldset, form, input-container, .input-area-container');
-        if (form) out.push(form);
+        const form = box && (grow(box, 320) || box.closest('fieldset, form, input-container, .input-area-container'));
+        if (form && !isMsg(form)) out.push(form);
         return out;
       };
       W.__obertHide = () => {
@@ -685,6 +738,19 @@ struct AIWebPanel: View {
             sessions.setCompact(compact, for: provider)
         }
         .onChange(of: detent) { _, _ in sessions.setCompact(compact, for: provider) }
+        .task(id: tabs.selectedID) {
+            // A new conversation for each page (and each tab); going back to a page brings its chat back.
+            guard let tab = tabs.selected else { return }
+            for await url in tab.$url.values {
+                var key = tab.id.uuidString + "|"
+                if tab.showsStartPage || url == nil { key += "start" }
+                else if var c = url.flatMap({ URLComponents(url: $0, resolvingAgainstBaseURL: false) }) {
+                    c.fragment = nil
+                    key += c.string ?? ""
+                }
+                sessions.showChat(forPage: key, provider: provider)
+            }
+        }
     }
 
     /// Half-height panel: no room for the site's own top bar or the suggestion chips.
@@ -730,6 +796,7 @@ struct AIWebPanel: View {
                 .disabled(input.trimmingCharacters(in: .whitespaces).isEmpty)
                 .accessibilityLabel("Send")
                 Menu {
+                    Button { sessions.newChat(provider) } label: { Label("New Chat", systemImage: "square.and.pencil") }
                     Button { sessions.reload(provider) } label: { Label("Reload \(provider.name)", systemImage: "arrow.clockwise") }
                     Button { openInTab() } label: { Label("Open \(provider.name) in a Tab", systemImage: "safari") }
                     Button { Task { await askInApp() } } label: { Label("Ask in the \(provider.name) App", systemImage: "arrow.up.forward.app") }
