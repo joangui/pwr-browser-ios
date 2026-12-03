@@ -536,17 +536,55 @@ final class AIWebSessions: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
     func setCompact(_ on: Bool, for p: AIProvider) {
         compact[p] = on
         guard let v = views[p] else { return }
-        v.callAsyncJavaScript(Self.compactJS, arguments: ["c": on, "b": !useSiteBox], in: nil, in: world, completionHandler: nil)
+        v.callAsyncJavaScript(Self.compactJS, arguments: ["c": on, "b": false], in: nil, in: world, completionHandler: nil)
     }
 
-    /// Obert's box is the one to type in (it adds the page); the site's own box is hidden so there
-    /// aren't two. "Use Claude's Own Box" in ⋯ brings it back (attachments, voice…).
+    /// Obert's box is the one to type in (it adds the page). The site's own box is pushed below the
+    /// visible area (see `boxHeight`), whatever its page looks like. "Use Claude's Own Box" in ⋯
+    /// brings it back (attachments, voice…).
     @Published var useSiteBox = UserDefaults.standard.bool(forKey: "aiUseSiteBox") {
         didSet {
             UserDefaults.standard.set(useSiteBox, forKey: "aiUseSiteBox")
             for (p, on) in compact { setCompact(on, for: p) }
         }
     }
+
+    /// Shown again for a moment when the text is in the site's box but Obert couldn't press send.
+    @Published var revealSiteBox = false
+
+    /// How tall the site's message box is, measured from the bottom of its page: the panel makes
+    /// the web view that much taller and clips it, so the box sits just out of sight.
+    func boxHeight(_ p: AIProvider) async -> CGFloat {
+        guard let v = views[p], !v.isLoading || v.url != nil else { return 0 }
+        let r: Any? = await withCheckedContinuation { cont in
+            v.callAsyncJavaScript(Self.measureJS, arguments: [:], in: nil, in: world) { cont.resume(returning: try? $0.get()) }
+        }
+        return CGFloat((r as? NSNumber)?.doubleValue ?? 0)
+    }
+
+    private static let measureJS = """
+    if (/login|signin|sign-in|auth|accounts\\./i.test(location.href)) return 0;
+    const MSG = '[data-testid="user-message"], .font-claude-response, [data-message-author-role], user-query, model-response, [data-testid*="conversation-turn"]';
+    const isMsg = e => !!(e.closest(MSG) || e.querySelector(MSG));
+    const sels = ['div.ProseMirror[contenteditable="true"]', '#prompt-textarea', 'rich-textarea', '.ql-editor[contenteditable="true"]',
+                  'div[contenteditable="true"][role="textbox"]', 'div[contenteditable="true"]', 'textarea'];
+    let box = null;
+    for (const s of sels) {
+      box = [...document.querySelectorAll(s)].find(e => !isMsg(e) && e.getBoundingClientRect().height > 0);
+      if (box) break;
+    }
+    if (!box) return 0;
+    const H = innerHeight;
+    let top = box.getBoundingClientRect().top;
+    // Everything around the box that is pinned to the bottom (tool and model buttons, disclaimers).
+    for (let e = box; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+      const r = e.getBoundingClientRect();
+      if (r.height > H * 0.6 || isMsg(e)) break;
+      if (r.bottom >= H - 90 && r.width >= innerWidth * 0.7) top = Math.min(top, r.top);
+    }
+    const cut = H - top + 8;
+    return cut > 40 && cut < H * 0.6 ? Math.round(cut) : 0;
+    """
 
     private static let compactJS = """
     const W = window;
@@ -734,6 +772,8 @@ struct AIWebPanel: View {
     @State private var includePage = true
     @State private var note: String?
     @State private var attachToken = UUID()
+    @State private var boxHeight: CGFloat = 0
+    private var hiddenBox: CGFloat { sessions.useSiteBox || sessions.revealSiteBox ? 0 : boxHeight }
     @FocusState private var focused: Bool
 
     private var hasPage: Bool { !(tabs.selected?.showsStartPage ?? true) }
@@ -745,8 +785,12 @@ struct AIWebPanel: View {
     var body: some View {
         VStack(spacing: 0) {
             ZStack(alignment: .top) {
-                AIWebView(provider: provider)
-                    .id(attachToken)          // the same web view is also used by Settings › Sign In
+                GeometryReader { g in
+                    AIWebView(provider: provider)
+                        .id(attachToken)          // the same web view is also used by Settings › Sign In
+                        .frame(width: g.size.width, height: g.size.height + hiddenBox, alignment: .top)
+                }
+                .clipped()
                 if load.loading && load.progress < 1 {
                     ProgressView(value: load.progress).tint(.orange)
                 }
@@ -770,6 +814,14 @@ struct AIWebPanel: View {
             sessions.setCompact(compact, for: provider)
         }
         .onChange(of: detent) { _, _ in sessions.setCompact(compact, for: provider) }
+        .task(id: provider) {
+            // Keep the site's box measured (it grows with long text, changes on a new chat…).
+            while !Task.isCancelled {
+                let h = await sessions.boxHeight(provider)
+                if abs(h - boxHeight) > 4 { withAnimation(.easeOut(duration: 0.15)) { boxHeight = h } }
+                try? await Task.sleep(nanoseconds: 700_000_000)
+            }
+        }
         .task(id: tabs.selectedID) {
             // A new conversation for each page (and each tab); going back to a page brings its chat back.
             guard let tab = tabs.selected else { return }
@@ -897,9 +949,12 @@ struct AIWebPanel: View {
             if let sel = ctx["selection"] as? String, !sel.isEmpty { text += "\nSelected text: \"\(sel)\"\n" }
             if let body = ctx["text"] as? String, !body.isEmpty { text += "\n\(body)" }
         }
+        sessions.revealSiteBox = false
         switch await AIWebSessions.shared.insert(text, into: provider, send: true) {
         case .sent: note = nil
-        case .filled: note = "Added to the message — tap send in \(provider.name)"
+        case .filled:
+            sessions.revealSiteBox = true
+            note = "Added to the message — tap send in \(provider.name)"
         case .signIn: note = "Sign in to \(provider.name) above first (your question is copied)"
         case .noBox: note = "\(provider.name) isn’t ready yet — question copied, paste it in its box"
         }
