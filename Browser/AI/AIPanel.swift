@@ -617,41 +617,23 @@ final class AIWebSessions: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
         for (const s of sels) { el = document.querySelector(s); if (el) break; }
         if (!el) return signIn ? 'signin' : 'nobox';
         el.focus();
-        // The question is typed; the page that comes with it is pasted (typing a line break
-        // would press Enter and send just the first line).
-        const cut = t.indexOf('\n\n---\n');
-        const head = cut >= 0 ? t.slice(0, cut) : t;
-        const tail = cut >= 0 ? t.slice(cut) : '';
+        // Everything goes in as one line: in these chat boxes a line break (typed, or from a
+        // fallback when a pasted text is refused) counts as Enter and sends only the question.
+        const flat = t.replace(/[ \\t]*\\r?\\n(\\s*\\n)+[ \\t]*/g, ' ¶ ').replace(/[ \\t]*\\r?\\n[ \\t]*/g, ' / ');
         if (el.tagName === 'TEXTAREA') {
           const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
           setter.call(el, t);
           el.dispatchEvent(new Event('input', { bubbles: true }));
         } else {
-          const sel = window.getSelection();
-          sel.selectAllChildren(el);
-          document.execCommand('delete');
-          const typeText = (x) => x.split('\n').forEach((line, i) => {
-            if (i) document.execCommand('insertLineBreak');
-            if (line) document.execCommand('insertText', false, line);
-          });
-          const paste = (x) => {
-            try {
-              const dt = new DataTransfer();
-              dt.setData('text/plain', x);
-              const ev = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true });
-              el.dispatchEvent(ev);
-              return ev.defaultPrevented;
-            } catch (e) { return false; }
-          };
-          typeText(head);
-          if (tail && !paste(tail)) typeText(tail);
-          if (!(el.innerText || '').trim()) {
-            el.textContent = t;
+          window.getSelection().selectAllChildren(el);
+          if (!document.execCommand('insertText', false, flat) || !(el.innerText || '').trim()) {
+            el.textContent = flat;
             el.dispatchEvent(new InputEvent('input', { bubbles: true }));
           }
         }
+        const long = t.length > 2000;
         if (!send) return 'filled';
-        await new Promise(r => setTimeout(r, tail ? 1200 : 450));
+        await new Promise(r => setTimeout(r, long ? 1200 : 450));
         const buttons = ['#composer-submit-button', 'button[data-testid="send-button"]', 'button[aria-label="Send message"]',
                          'button[aria-label="Send Message"]', 'button.send-button', 'button[aria-label*="Send" i]', 'button[type="submit"]'];
         for (const b of buttons) {
@@ -881,7 +863,7 @@ struct AIWebPanel: View {
         focused = false
         var text = ask
         if includePage, let tab = tabs.selected, let ctx = await AITools.pageContext(tab, max: 15000) {
-            text += "\n\n---\nPage: \(ctx["title"] as? String ?? tab.displayTitle)\n\(ctx["url"] as? String ?? "")\n"
+            text += "\n\n--- About the page I'm viewing right now (answer using it) ---\nPage: \(ctx["title"] as? String ?? tab.displayTitle)\n\(ctx["url"] as? String ?? "")\n"
             if let sel = ctx["selection"] as? String, !sel.isEmpty { text += "\nSelected text: \"\(sel)\"\n" }
             if let body = ctx["text"] as? String, !body.isEmpty { text += "\n\(body)" }
         }
