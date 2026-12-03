@@ -68,7 +68,7 @@
     'más tarde', 'mas tarde', 'quizás más tarde', 'més tard', 'potser més tard', 'maybe later', 'later', 'remind me later',
     'en otro momento', 'en un altre moment', 'no me interesa', "no m'interessa", 'not interested',
     'seguir leyendo', 'continuar leyendo', 'seguir llegint', 'continuar llegint', 'continua llegint', 'continue reading',
-    'cerrar', 'tancar', 'close', 'fermer', 'chiudi', 'schließen', 'dismiss', 'skip', 'saltar', 'omitir'
+    'cerrar', 'tancar', 'close', 'fermer', 'chiudi', 'schließen', 'dismiss', 'skip', 'saltar', 'omitir', 'x'
   ].join('|') + ')$', 'i');
   const PROMO = /suscr[ií]b|subscri[bu]|suscripci|subscripci|abonn|abbona|socio|premium|oferta|offer|newsletter|butllet|bolet[ií]n|notificaci|notifications|descarga la app|download the app|regístrate|registra't|sign up|crea (una|tu) cuenta|crea un compte/i;
   // Self-promotion boxes ("Suscríbete por 1€", "Hazte premium", "Descarga la app"…), on any site.
@@ -87,6 +87,23 @@
   const PROMO_FRAME = /tinypass|piano\.io|poool|zephr|marfeel|pelcro|laterpay|wallkit/i;
 
   const handled = new WeakSet();
+  // Lightboxes and galleries the reader opens look like pop-ups: leave alone what follows a tap.
+  let lastTouch = 0;
+  for (const ev of ['touchstart', 'pointerdown', 'keydown']) {
+    document.addEventListener(ev, () => { lastTouch = Date.now(); }, { capture: true, passive: true });
+  }
+  const PROMO_LINK = 'a[href*="suscri" i], a[href*="subscri" i], a[href*="abonn" i], a[href*="abbona" i], a[href*="oferta" i], a[href*="premium" i], a[href*="/offer" i]';
+  const covers = (el, share) => { const r = el.getBoundingClientRect(); return r.width * r.height >= share * innerWidth * innerHeight; };
+  // Full-screen dimmed layers left behind once a pop-up is gone.
+  function hideBackdrops() {
+    for (const el of query(document, 'body *')) {
+      if (el.children.length > 2 || (el.textContent || '').trim() || el.querySelector('img, iframe, video, svg')) continue;
+      const cs = getComputedStyle(el);
+      if (cs.position !== 'fixed' || !visible(el) || !covers(el, 0.85)) continue;
+      el.style.setProperty('display', 'none', 'important');
+    }
+    unlockScroll();
+  }
   let enabled = true, nags = true, acted = 0, observer = null;
 
   function clickFirst(root, selectors) {
@@ -207,11 +224,17 @@
       const box = overlayAncestor(btn);
       if (!box) continue;
       const text = box.textContent || '';
-      if (text.length > 3000 || !PROMO.test(text)) continue;
+      if (text.length > 3000) continue;
+      const promo = PROMO.test(text) || !!box.querySelector(PROMO_LINK) ||
+        [...box.querySelectorAll('img')].some(i => PROMO.test(i.alt || '') || /suscri|subscri|promo|oferta|offer/i.test(i.src || ''));
+      // An offer or ad drawn as a picture / in an ad frame, covering the page, that the reader didn't open.
+      const interstitial = !promo && text.trim().length < 200 && !!box.querySelector('iframe, img, picture, video') &&
+        covers(box, 0.3) && Date.now() - lastTouch > 3000;
+      if (!promo && !interstitial) continue;
       handled.add(btn);
       btn.click();
-      done('promo');
-      setTimeout(() => { if (visible(box)) hide(box); }, 900);
+      done(promo ? 'promo' : 'interstitial');
+      setTimeout(() => { if (visible(box)) hide(box); hideBackdrops(); }, 900);
     }
   }
 
