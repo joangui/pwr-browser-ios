@@ -43,11 +43,11 @@ enum PaywallRedirect {
                                    "Accept-Language": Locale.preferredLanguages.prefix(3).joined(separator: ",")]
         let session = URLSession(configuration: c)
         var req = URLRequest(url: url)
-        req.setValue(BrowserTab.safariUserAgent, forHTTPHeaderField: "User-Agent")
+        req.setValue(await BrowserTab.safariUserAgent, forHTTPHeaderField: "User-Agent")
         guard let (data, resp) = try? await session.data(for: req),
               let final = resp.url, !isSubscriptionPage(final),
               (resp as? HTTPURLResponse)?.statusCode ?? 0 < 400 else { return nil }
-        let html = PaywallBridge.decode(data, resp)
+        let html = await PaywallBridge.decode(data, resp)
         return html.count > 2000 ? (html, final) : nil
     }
 }
