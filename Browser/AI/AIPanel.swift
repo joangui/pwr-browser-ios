@@ -574,7 +574,7 @@ final class AIWebSessions: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
         for (let e = start; e && e !== document.body; e = e.parentElement) {
           const r = e.getBoundingClientRect();
           if (r.height > maxH || isMsg(e)) break;
-          if (r.width >= innerWidth * 0.85) best = e;
+          if (r.width >= innerWidth * 0.7) best = e;
         }
         return best;
       };
@@ -593,8 +593,18 @@ final class AIWebSessions: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
       // The site's message box with its model / tool buttons.
       const boxTargets = () => {
         if (!W.__obertHideBox) return [];
-        const box = document.querySelector('div.ProseMirror[contenteditable="true"], #prompt-textarea, rich-textarea');
-        const form = box && (grow(box, 320) || box.closest('fieldset, form, input-container, .input-area-container'));
+        // Same search as when typing into it, so it's found on every page (new chat included).
+        const sels = ['div.ProseMirror[contenteditable="true"]', '#prompt-textarea', 'rich-textarea', '.ql-editor[contenteditable="true"]',
+                      'div[contenteditable="true"][role="textbox"]', 'div[contenteditable="true"]', 'textarea'];
+        let box = null;
+        for (const s of sels) {
+          box = [...document.querySelectorAll(s)].find(e => !isMsg(e) && (e.hasAttribute('data-obert-hid') || e.closest('[data-obert-hid]') || e.getBoundingClientRect().height > 0));
+          if (box) break;
+        }
+        if (!box) return [];
+        const hidden = box.closest('[data-obert-hid]');
+        if (hidden) return [hidden];
+        const form = grow(box, 340) || box.closest('fieldset, form, input-container, .input-area-container') || box.parentElement;
         return form && !isMsg(form) ? [form] : [];
       };
       W.__obertHide = () => {
