@@ -580,7 +580,7 @@ final class AIWebSessions: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
     for (let e = box; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
       const r = e.getBoundingClientRect();
       if (r.height > H * 0.6 || isMsg(e)) break;
-      if (r.bottom >= H - 90 && r.width >= innerWidth * 0.7) top = Math.min(top, r.top);
+      if (r.bottom >= H - 120 && r.width >= innerWidth * 0.7) top = Math.min(top, r.top);
     }
     const cut = H - top + 8;
     return cut > 40 && cut < H * 0.85 ? Math.round(cut) : 0;
@@ -664,7 +664,16 @@ final class AIWebSessions: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
         .observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
       setInterval(() => W.__obertHide(), 1500);
       document.addEventListener('touchstart', () => { W.__obertFollowUntil = 0; }, { passive: true, capture: true });
-      setInterval(() => { if (W.__obertCompact && Date.now() < (W.__obertFollowUntil || 0)) W.__obertLatest(); }, 800);
+      // Follow the answer while it is being written; stop once it stops growing (or on a touch).
+      let lastLen = -1, still = 0;
+      setInterval(() => {
+        if (!W.__obertCompact || Date.now() > (W.__obertFollowUntil || 0)) return;
+        const len = (document.body.innerText || '').length;
+        still = len === lastLen ? still + 1 : 0;
+        lastLen = len;
+        if (still >= 4) { W.__obertFollowUntil = 0; return; }
+        if (still === 0) W.__obertLatest();
+      }, 800);
     }
     W.__obertHide();
     setTimeout(W.__obertLatest, 300);
@@ -859,10 +868,19 @@ struct AIWebPanel: View {
         .onChange(of: detent) { _, _ in sessions.setCompact(compact, for: provider) }
         .task(id: provider) {
             // Keep the site's box measured (it grows with long text, changes on a new chat…).
+            // Resizing the web view makes the site lay itself out again, which can change the next
+            // reading: only act on a height seen three times in a row, or the page bounces.
+            var candidate: CGFloat = -1, seen = 0
             while !Task.isCancelled {
                 let h = await sessions.boxHeight(provider)
-                if abs(h - boxHeight) > 4 { withAnimation(.easeOut(duration: 0.15)) { boxHeight = h } }
-                try? await Task.sleep(nanoseconds: 700_000_000)
+                if abs(h - candidate) <= 6 { seen += 1 } else { candidate = h; seen = 1 }
+                let change = candidate - boxHeight
+                let worth = change > 6 || change < -40 || (candidate == 0 && boxHeight > 0)
+                if seen >= 3 && worth {
+                    var t = Transaction(); t.disablesAnimations = true
+                    withTransaction(t) { boxHeight = candidate }
+                }
+                try? await Task.sleep(nanoseconds: 800_000_000)
             }
         }
         .task(id: tabs.selectedID) {
