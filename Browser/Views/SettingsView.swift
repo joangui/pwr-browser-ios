@@ -41,6 +41,9 @@ struct SettingsView: View {
                         ForEach(AutoCloseTabs.allCases) { Text($0.label).tag($0) }
                     }
                     Toggle("Reopen Tabs at Launch", isOn: $settings.restoreTabs)
+                    Picker("Address Bar", selection: $settings.addressBar) {
+                        ForEach(AddressBarPosition.allCases) { Text($0.label).tag($0) }
+                    }
                     Toggle("Show Full Website Address", isOn: $settings.showFullAddress)
                 } header: {
                     Text("General")

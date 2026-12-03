@@ -21,6 +21,9 @@ struct BrowserView: View {
             Color(.systemBackground).ignoresSafeArea()
             if let tab = tabs.selected {
                 VStack(spacing: 0) {
+                    if settings.addressBar == .top {
+                        TopAddressBar(tab: tab, editing: $editing)
+                    }
                     TabContentView(tab: tab)
                         .id(tab.id)
                         .overlay(alignment: .bottom) {

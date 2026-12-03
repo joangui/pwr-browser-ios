@@ -94,6 +94,12 @@ enum ReaderWidth: String, CaseIterable, Identifiable {
     var label: String { rawValue.capitalized }
 }
 
+enum AddressBarPosition: String, CaseIterable, Identifiable {
+    case bottom, top
+    var id: String { rawValue }
+    var label: String { self == .bottom ? "Bottom" : "Top" }
+}
+
 enum AutoCloseTabs: String, CaseIterable, Identifiable {
     case never, day, week, month
     var id: String { rawValue }
@@ -176,6 +182,7 @@ final class AppSettings: ObservableObject {
     @Published var autoCloseTabs: AutoCloseTabs { didSet { d.set(autoCloseTabs.rawValue, forKey: "autoCloseTabs") } }
     @Published var mediaAccess: MediaAccess { didSet { d.set(mediaAccess.rawValue, forKey: "mediaAccess") } }
     @Published var showPasswordButton: Bool { didSet { d.set(showPasswordButton, forKey: "showPasswordButton") } }
+    @Published var addressBar: AddressBarPosition { didSet { d.set(addressBar.rawValue, forKey: "addressBar") } }
 
     /// The homepage as a URL, if one is set.
     var homepageURL: URL? {
@@ -216,6 +223,7 @@ final class AppSettings: ObservableObject {
         autoCloseTabs = AutoCloseTabs(rawValue: d.string(forKey: "autoCloseTabs") ?? "") ?? .never
         mediaAccess = MediaAccess(rawValue: d.string(forKey: "mediaAccess") ?? "") ?? .ask
         showPasswordButton = d.object(forKey: "showPasswordButton") as? Bool ?? true
+        addressBar = AddressBarPosition(rawValue: d.string(forKey: "addressBar") ?? "") ?? .bottom
     }
 
     var readerPrefs: [String: Any] {
