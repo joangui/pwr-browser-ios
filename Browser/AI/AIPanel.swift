@@ -583,7 +583,7 @@ final class AIWebSessions: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
       if (r.bottom >= H - 90 && r.width >= innerWidth * 0.7) top = Math.min(top, r.top);
     }
     const cut = H - top + 8;
-    return cut > 40 && cut < H * 0.6 ? Math.round(cut) : 0;
+    return cut > 40 && cut < H * 0.85 ? Math.round(cut) : 0;
     """
 
     private static let compactJS = """
@@ -671,62 +671,105 @@ final class AIWebSessions: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
     return true;
     """
 
-    func insert(_ text: String, into p: AIProvider, send: Bool) async -> InsertResult {
-        let js = """
-        const W = window;
-        W.__obertPause = true;              // show the site's message box while typing into it
-        if (W.__obertHide) W.__obertHide();
-        const run = async () => {
-        const signIn = /login|signin|sign-in|auth|accounts\\./i.test(location.href);
-        const sels = ['div.ProseMirror[contenteditable="true"]', '#prompt-textarea', 'rich-textarea .ql-editor',
-                      '.ql-editor[contenteditable="true"]', 'div[contenteditable="true"][role="textbox"]', 'div[contenteditable="true"]', 'textarea'];
-        let el = null;
-        for (const s of sels) { el = document.querySelector(s); if (el) break; }
-        if (!el) return signIn ? 'signin' : 'nobox';
-        el.focus();
-        // Everything goes in as one line: in these chat boxes a line break (typed, or from a
-        // fallback when a pasted text is refused) counts as Enter and sends only the question.
-        const flat = t.replace(/[ \\t]*\\r?\\n(\\s*\\n)+[ \\t]*/g, ' ¶ ').replace(/[ \\t]*\\r?\\n[ \\t]*/g, ' / ');
-        if (el.tagName === 'TEXTAREA') {
-          const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
-          setter.call(el, t);
-          el.dispatchEvent(new Event('input', { bubbles: true }));
-        } else {
-          window.getSelection().selectAllChildren(el);
-          if (!document.execCommand('insertText', false, flat) || !(el.innerText || '').trim()) {
-            el.textContent = flat;
-            el.dispatchEvent(new InputEvent('input', { bubbles: true }));
-          }
+    /// Finds the site's message box (not a message being edited, not something invisible).
+    private static let findBoxJS = """
+    const MSG = '[data-testid="user-message"], .font-claude-response, [data-message-author-role], user-query, model-response, [data-testid*="conversation-turn"]';
+    const findBox = () => {
+      const sels = ['div.ProseMirror[contenteditable="true"]', '#prompt-textarea', 'rich-textarea .ql-editor',
+                    '.ql-editor[contenteditable="true"]', 'div[contenteditable="true"][role="textbox"]', 'div[contenteditable="true"]', 'textarea'];
+      for (const s of sels) {
+        const el = [...document.querySelectorAll(s)].find(e => !e.closest(MSG) && e.getBoundingClientRect().height > 0);
+        if (el) return el;
+      }
+      return null;
+    };
+    const boxText = el => ((el && (el.tagName === 'TEXTAREA' ? el.value : el.innerText)) || '').trim();
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    """
+
+    /// Puts the text in the site's box. Returns 'typed', 'signin' or 'nobox'.
+    private static let typeJS = findBoxJS + """
+    window.__obertPause = true;
+    if (/login|signin|sign-in|auth|accounts\\./i.test(location.href)) return 'signin';
+    const el = findBox();
+    if (!el) return 'nobox';
+    el.focus();
+    // One line: in these chat boxes a line break counts as Enter and would send only the question.
+    const flat = t.replace(/[ \\t]*\\r?\\n(\\s*\\n)+[ \\t]*/g, ' ¶ ').replace(/[ \\t]*\\r?\\n[ \\t]*/g, ' / ');
+    if (el.tagName === 'TEXTAREA') {
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+      setter.call(el, t);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    } else {
+      window.getSelection().selectAllChildren(el);
+      let ok = false;
+      try { ok = document.execCommand('insertText', false, flat); } catch (e) { /* fall through */ }
+      if (!ok || !boxText(el)) {
+        el.textContent = flat;
+        el.dispatchEvent(new InputEvent('input', { bubbles: true }));
+      }
+    }
+    return boxText(el) ? 'typed' : 'nobox';
+    """
+
+    /// Presses the site's send button once it's enabled (long texts take a moment), Enter as a last
+    /// resort. Returns 'sent', 'stuck' (text still there) or 'empty' (nothing to send).
+    private static let pressJS = findBoxJS + """
+    const W = window;
+    const finish = r => {
+      W.__obertPause = (r === 'stuck');       // leave the site's box usable when the user has to tap send
+      if (r === 'sent') W.__obertFollowUntil = Date.now() + 120000;
+      if (W.__obertHide) setTimeout(W.__obertHide, 600);
+      return r;
+    };
+    const el = findBox();
+    if (!boxText(el)) return finish('empty');
+    const buttons = ['#composer-submit-button', 'button[data-testid="send-button"]', 'button[aria-label="Send message"]',
+                     'button[aria-label="Send Message"]', 'button.send-button', 'button[aria-label*="Send" i]',
+                     'button[aria-label*="Enviar" i]', 'button[type="submit"]'];
+    const usable = x => !x.disabled && x.getAttribute('aria-disabled') !== 'true' && x.getBoundingClientRect().width > 0;
+    for (let i = 0; i < 25; i++) {
+      for (const b of buttons) {
+        const btn = [...document.querySelectorAll(b)].find(usable);
+        if (btn) {
+          btn.click();
+          for (let j = 0; j < 10 && boxText(findBox()); j++) await sleep(150);
+          return finish('sent');
         }
-        const long = t.length > 2000;
-        if (!send) return 'filled';
-        await new Promise(r => setTimeout(r, long ? 1200 : 450));
-        const buttons = ['#composer-submit-button', 'button[data-testid="send-button"]', 'button[aria-label="Send message"]',
-                         'button[aria-label="Send Message"]', 'button.send-button', 'button[aria-label*="Send" i]', 'button[type="submit"]'];
-        for (const b of buttons) {
-          const btn = [...document.querySelectorAll(b)].find(x => !x.disabled && x.offsetParent !== null);
-          if (btn) { btn.click(); return 'sent'; }
-        }
-        return 'filled';
-        };
-        const r = await run();
-        W.__obertPause = (r === 'filled');  // leave it visible when the user still has to tap send
-        if (r === 'sent') W.__obertFollowUntil = Date.now() + 120000;
-        if (W.__obertHide) setTimeout(W.__obertHide, 600);
-        return r;
-        """
-        let v = webView(for: p)
-        let result: Any? = await withCheckedContinuation { cont in
-            v.callAsyncJavaScript(js, arguments: ["t": text], in: nil, in: world) { r in
-                cont.resume(returning: try? r.get())
+      }
+      await sleep(200);
+    }
+    el.focus();
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true }));
+    await sleep(500);
+    return finish(boxText(findBox()) ? 'stuck' : 'sent');
+    """
+
+    private func run(_ js: String, _ args: [String: Any], in v: WKWebView) async -> String? {
+        await withCheckedContinuation { cont in
+            v.callAsyncJavaScript(js, arguments: args, in: nil, in: world) { r in
+                cont.resume(returning: (try? r.get()) as? String)
             }
         }
-        let r: InsertResult
-        switch result as? String {
-        case "sent": r = .sent
-        case "filled": r = .filled
-        case "signin": r = .signIn
-        default: r = .noBox
+    }
+
+    func insert(_ text: String, into p: AIProvider, send: Bool) async -> InsertResult {
+        let v = webView(for: p)
+        // Typing and sending are separate steps, so a hiccup in one (the page re-drawing, a slow
+        // send button) doesn't leave you pressing send twice.
+        let typed = await run(Self.typeJS, ["t": text], in: v)
+        var r: InsertResult
+        if typed == "signin" {
+            r = .signIn
+        } else if !send {
+            r = typed == "typed" ? .filled : .noBox
+        } else {
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            switch await run(Self.pressJS, [:], in: v) {
+            case "sent": r = .sent
+            case "stuck": r = .filled
+            default: r = typed == "typed" ? .filled : .noBox
+            }
         }
         if r == .noBox || r == .signIn {
             UIPasteboard.general.string = text
