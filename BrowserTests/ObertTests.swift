@@ -198,3 +198,27 @@ final class SettingsHelpersTests: XCTestCase {
         XCTAssertEqual(AutoCloseTabs.week.interval, 7 * 86_400)
     }
 }
+
+final class PaywallRedirectTests: XCTestCase {
+    private func u(_ s: String) -> URL { URL(string: s)! }
+
+    func testSubscriptionPages() {
+        XCTAssertTrue(PaywallRedirect.isSubscriptionPage(u("https://www.mundodeportivo.com/suscripcion?origin=muro")))
+        XCTAssertTrue(PaywallRedirect.isSubscriptionPage(u("https://suscripciones.lavanguardia.com/")))
+        XCTAssertTrue(PaywallRedirect.isSubscriptionPage(u("https://www.nytimes.com/subscription/all-access")))
+        XCTAssertFalse(PaywallRedirect.isSubscriptionPage(u("https://www.mundodeportivo.com/futbol/fc-barcelona/20261203/1002345678/flick-rotaciones-partido.html")))
+    }
+
+    func testArticles() {
+        XCTAssertTrue(PaywallRedirect.isArticle(u("https://www.mundodeportivo.com/futbol/fc-barcelona/20261203/1002345678/flick-rotaciones-partido.html")))
+        XCTAssertTrue(PaywallRedirect.isArticle(u("https://www.ara.cat/societat/el-govern-aprova-un-nou-pla-d-habitatge_1_5012345.html")))
+        XCTAssertFalse(PaywallRedirect.isArticle(u("https://www.mundodeportivo.com/")))
+        XCTAssertFalse(PaywallRedirect.isArticle(u("https://www.mundodeportivo.com/futbol")))
+    }
+
+    func testSameSite() {
+        XCTAssertTrue(PaywallRedirect.sameSite(u("https://www.mundodeportivo.com/a"), u("https://suscripciones.mundodeportivo.com/b")))
+        XCTAssertTrue(PaywallRedirect.sameSite(u("https://www.bbc.co.uk/a"), u("https://account.bbc.co.uk/b")))
+        XCTAssertFalse(PaywallRedirect.sameSite(u("https://www.mundodeportivo.com/a"), u("https://www.lavanguardia.com/b")))
+    }
+}

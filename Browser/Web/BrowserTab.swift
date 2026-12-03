@@ -27,6 +27,9 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
     @Published var hasLoginForm = false
 
     var cleanFlag: (url: URL, at: Date, prevLen: Int)?
+    /// The article last asked for, to recognise a jump to the site's "Subscribe" page.
+    private var requestedArticle: (url: URL, at: Date)?
+    private var redirectRescues = 0
     private var activeCleanList: WKContentRuleList?
     /// Content-blocker files currently attached to this tab (see ContentBlocker.configure).
     var appliedBlockers: Set<String> = []
@@ -120,6 +123,7 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
         showsStartPage = false
         pendingRestore = nil
         if self.url == nil { self.url = url }
+        if PaywallRedirect.isArticle(url) { requestedArticle = (url, Date()); redirectRescues = 0 }
         let request = URLRequest(url: url)
         // Don't start before the ad / tracker lists are attached (they load from cache in a moment
         // after launch), but never hold a page back for more than a couple of seconds.
@@ -324,6 +328,10 @@ extension BrowserTab: WKNavigationDelegate {
             decisionHandler(.allow, preferences); return
         }
         if ["http", "https", "about", "data", "blob", "file", "javascript"].contains(scheme) {
+            if navigationAction.targetFrame?.isMainFrame == true, scheme == "http" || scheme == "https",
+               handlePaywallRedirect(to: url, type: navigationAction.navigationType) {
+                decisionHandler(.cancel, preferences); return
+            }
             if navigationAction.targetFrame?.isMainFrame == true, scheme == "http" || scheme == "https" {
                 ContentBlocker.shared.configure(self, for: url)   // per-site "blocking off" switch
             }
@@ -337,6 +345,45 @@ extension BrowserTab: WKNavigationDelegate {
         // tel:, mailto:, maps:, app links …
         UIApplication.shared.open(url)
         decisionHandler(.cancel, preferences)
+    }
+
+    /// Keeps you on the article when the site jumps to its "Subscribe" page by itself.
+    /// Returns true when the navigation should be cancelled.
+    private func handlePaywallRedirect(to url: URL, type: WKNavigationType) -> Bool {
+        if type != .other {
+            if PaywallRedirect.isArticle(url) { requestedArticle = (url, Date()); redirectRescues = 0 }
+            return false
+        }
+        let settings = AppSettings.shared
+        guard PaywallRedirect.isSubscriptionPage(url), settings.paywallMode != .off, redirectRescues < 3 else { return false }
+
+        // 1. The article is on screen and its scripts try to leave: stay and unlock it here.
+        if let current = webView.url, PaywallRedirect.isArticle(current), PaywallRedirect.sameSite(current, url),
+           !settings.isExcluded(current), !webView.isLoading || current == requestedArticle?.url {
+            redirectRescues += 1
+            unlockPaywall()
+            return true
+        }
+        // 2. Asking for the article got redirected (by the server or before it showed):
+        //    fetch it without the site's cookies and show that instead.
+        if let asked = requestedArticle, Date().timeIntervalSince(asked.at) < 20,
+           PaywallRedirect.sameSite(asked.url, url), !settings.isExcluded(asked.url) {
+            redirectRescues += 1
+            paywall = .working
+            let article = asked.url
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if let page = await PaywallRedirect.fetchClean(article) {
+                    self.webView.loadHTMLString(page.html, baseURL: page.finalURL)
+                } else {
+                    self.paywall = .failed
+                    self.requestedArticle = nil
+                    self.webView.load(URLRequest(url: url))   // couldn't get it: show what the site sent
+                }
+            }
+            return true
+        }
+        return false
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse,
