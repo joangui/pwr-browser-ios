@@ -617,6 +617,11 @@ final class AIWebSessions: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
         for (const s of sels) { el = document.querySelector(s); if (el) break; }
         if (!el) return signIn ? 'signin' : 'nobox';
         el.focus();
+        // The question is typed; the page that comes with it is pasted (typing a line break
+        // would press Enter and send just the first line).
+        const cut = t.indexOf('\n\n---\n');
+        const head = cut >= 0 ? t.slice(0, cut) : t;
+        const tail = cut >= 0 ? t.slice(cut) : '';
         if (el.tagName === 'TEXTAREA') {
           const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
           setter.call(el, t);
@@ -624,13 +629,29 @@ final class AIWebSessions: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
         } else {
           const sel = window.getSelection();
           sel.selectAllChildren(el);
-          if (!document.execCommand('insertText', false, t)) {
+          document.execCommand('delete');
+          const typeText = (x) => x.split('\n').forEach((line, i) => {
+            if (i) document.execCommand('insertLineBreak');
+            if (line) document.execCommand('insertText', false, line);
+          });
+          const paste = (x) => {
+            try {
+              const dt = new DataTransfer();
+              dt.setData('text/plain', x);
+              const ev = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true });
+              el.dispatchEvent(ev);
+              return ev.defaultPrevented;
+            } catch (e) { return false; }
+          };
+          typeText(head);
+          if (tail && !paste(tail)) typeText(tail);
+          if (!(el.innerText || '').trim()) {
             el.textContent = t;
             el.dispatchEvent(new InputEvent('input', { bubbles: true }));
           }
         }
         if (!send) return 'filled';
-        await new Promise(r => setTimeout(r, 450));
+        await new Promise(r => setTimeout(r, tail ? 1200 : 450));
         const buttons = ['#composer-submit-button', 'button[data-testid="send-button"]', 'button[aria-label="Send message"]',
                          'button[aria-label="Send Message"]', 'button.send-button', 'button[aria-label*="Send" i]', 'button[type="submit"]'];
         for (const b of buttons) {

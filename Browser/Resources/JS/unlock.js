@@ -551,7 +551,14 @@
   // Context for the AI assistant: what the user is looking at.
   function aiContext(max = 24000) {
     const t = listenText();
-    const text = t.paragraphs.join('\n\n');
+    let text = t.paragraphs.join('\n\n');
+    // Pages that aren't articles (job ads, shops, apps): fall back to everything visible.
+    if (text.length < 600) {
+      let all = '';
+      try { all = (document.querySelector('main') || document.body).innerText || ''; } catch { /* ignore */ }
+      all = all.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+      if (all.length > text.length) text = all;
+    }
     let selection = '';
     try { selection = String(window.getSelection() || ''); } catch { /* ignore */ }
     if (!selection && readerHost) {
