@@ -51,8 +51,34 @@ struct AddressEditor: View {
     @State private var text = ""
     @FocusState private var focused: Bool
 
+    private var fieldBar: some View {
+        HStack(spacing: 10) {
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField("Search or enter website", text: $text)
+                        .keyboardType(.webSearch)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .submitLabel(.go)
+                        .focused($focused)
+                        .onSubmit { go(text) }
+                    if !text.isEmpty {
+                        Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                    }
+                }
+                .padding(.horizontal, 12)
+                .frame(height: 46)
+                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                Button("Cancel") { isPresented = false }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(.bar)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
+            if settings.addressBar == .top { fieldBar }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if text.isEmpty, let url = tab.url, !tab.showsStartPage {
@@ -95,28 +121,7 @@ struct AddressEditor: View {
             }
             .scrollDismissesKeyboard(.interactively)
 
-            HStack(spacing: 10) {
-                HStack(spacing: 6) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                    TextField("Search or enter website", text: $text)
-                        .keyboardType(.webSearch)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .submitLabel(.go)
-                        .focused($focused)
-                        .onSubmit { go(text) }
-                    if !text.isEmpty {
-                        Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
-                    }
-                }
-                .padding(.horizontal, 12)
-                .frame(height: 46)
-                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                Button("Cancel") { isPresented = false }
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(.bar)
+            if settings.addressBar == .bottom { fieldBar }
         }
         .background(Color(.systemBackground).ignoresSafeArea())
         .onAppear {

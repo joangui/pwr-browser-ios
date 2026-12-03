@@ -12,9 +12,11 @@ struct BottomBar: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            AddressPill(tab: tab, editing: $editing)
-                .padding(.horizontal, 12)
-                .padding(.top, 8)
+            if settings.addressBar == .bottom {
+                AddressPill(tab: tab, editing: $editing)
+                    .padding(.horizontal, 12)
+                    .padding(.top, 8)
+            }
             HStack {
                 barButton("chevron.backward", enabled: tab.canGoBack) { tab.goBack() }
                 Spacer()
@@ -37,6 +39,7 @@ struct BottomBar: View {
                 tabsButton
             }
             .padding(.horizontal, 22)
+            .padding(.top, settings.addressBar == .top ? 6 : 0)
             .padding(.bottom, 2)
         }
         .background(alignment: .top) {
@@ -101,6 +104,23 @@ struct BottomBar: View {
             }
             Button(role: .destructive) { tabs.close(tab) } label: { Label("Close This Tab", systemImage: "xmark") }
         }
+    }
+}
+
+/// The address bar when it sits at the top of the screen (Settings › General › Address Bar).
+struct TopAddressBar: View {
+    @ObservedObject var tab: BrowserTab
+    @Binding var editing: Bool
+
+    var body: some View {
+        AddressPill(tab: tab, editing: $editing)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(alignment: .bottom) {
+                Rectangle().fill(.bar).ignoresSafeArea(edges: .top)
+                    .overlay(alignment: .bottom) { Divider() }
+            }
+            .tint(tab.isPrivate ? .purple : .accentColor)
     }
 }
 
