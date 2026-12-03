@@ -467,7 +467,7 @@ final class AIWebSessions: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         if let p = provider(of: webView) {
             update(p) { $0.error = nil }
-            if compact[p] == true { setCompact(true, for: p) }
+            if let on = compact[p] { setCompact(on, for: p) }
         }
     }
 
@@ -536,12 +536,22 @@ final class AIWebSessions: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
     func setCompact(_ on: Bool, for p: AIProvider) {
         compact[p] = on
         guard let v = views[p] else { return }
-        v.callAsyncJavaScript(Self.compactJS, arguments: ["c": on], in: nil, in: world, completionHandler: nil)
+        v.callAsyncJavaScript(Self.compactJS, arguments: ["c": on, "b": !useSiteBox], in: nil, in: world, completionHandler: nil)
+    }
+
+    /// Obert's box is the one to type in (it adds the page); the site's own box is hidden so there
+    /// aren't two. "Use Claude's Own Box" in ⋯ brings it back (attachments, voice…).
+    @Published var useSiteBox = UserDefaults.standard.bool(forKey: "aiUseSiteBox") {
+        didSet {
+            UserDefaults.standard.set(useSiteBox, forKey: "aiUseSiteBox")
+            for (p, on) in compact { setCompact(on, for: p) }
+        }
     }
 
     private static let compactJS = """
     const W = window;
     W.__obertCompact = c;
+    W.__obertHideBox = b;
     if (!W.__obertHide) {
       const mark = (el, hide) => {
         if (hide) {
@@ -569,24 +579,29 @@ final class AIWebSessions: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
         return best;
       };
       const targets = () => {
-        const out = [...document.querySelectorAll('header, [data-testid="page-header"], top-bar-actions')]
-          .filter(e => e.hasAttribute('data-obert-hid') || (e.getBoundingClientRect().top < 120 && !isMsg(e)));
+        const out = [];
+        if (!W.__obertCompact) return out.concat(boxTargets());
+        out.push(...[...document.querySelectorAll('header, [data-testid="page-header"], top-bar-actions')]
+          .filter(e => e.hasAttribute('data-obert-hid') || (e.getBoundingClientRect().top < 120 && !isMsg(e))));
         // The site's own top bar: whatever sits at the very top, if it is a short bar of buttons.
         const top = document.elementFromPoint(innerWidth / 2, 6);
         const bar = top && grow(top, 130);
         if (bar && bar.getBoundingClientRect().top <= 6 && bar.querySelector('button, a')
             && (bar.innerText || '').length < 160) out.push(bar);
-        // The site's message box with its model / tool buttons.
+        return out.concat(boxTargets());
+      };
+      // The site's message box with its model / tool buttons.
+      const boxTargets = () => {
+        if (!W.__obertHideBox) return [];
         const box = document.querySelector('div.ProseMirror[contenteditable="true"], #prompt-textarea, rich-textarea');
         const form = box && (grow(box, 320) || box.closest('fieldset, form, input-container, .input-area-container'));
-        if (form && !isMsg(form)) out.push(form);
-        return out;
+        return form && !isMsg(form) ? [form] : [];
       };
       W.__obertHide = () => {
         const auth = /login|signin|sign-in|auth|accounts\\./i.test(location.href);
-        const hide = W.__obertCompact && !W.__obertPause && !auth;
-        if (hide) targets().forEach(e => mark(e, true));
-        else document.querySelectorAll('[data-obert-hid]').forEach(e => mark(e, false));
+        const want = (W.__obertPause || auth) ? [] : targets();
+        document.querySelectorAll('[data-obert-hid]').forEach(e => { if (!want.includes(e)) mark(e, false); });
+        want.forEach(e => mark(e, true));
       };
       W.__obertLatest = () => {
         const m = document.querySelectorAll('[data-testid="user-message"], .font-claude-response, [data-message-author-role], user-query, model-response');
@@ -800,6 +815,7 @@ struct AIWebPanel: View {
                 .accessibilityLabel("Send")
                 Menu {
                     Button { sessions.newChat(provider) } label: { Label("New Chat", systemImage: "square.and.pencil") }
+                    Toggle(isOn: $sessions.useSiteBox) { Label("Use \(provider.name)’s Own Box", systemImage: "character.cursor.ibeam") }
                     Button { sessions.reload(provider) } label: { Label("Reload \(provider.name)", systemImage: "arrow.clockwise") }
                     Button { openInTab() } label: { Label("Open \(provider.name) in a Tab", systemImage: "safari") }
                     Button { Task { await askInApp() } } label: { Label("Ask in the \(provider.name) App", systemImage: "arrow.up.forward.app") }
