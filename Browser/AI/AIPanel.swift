@@ -619,7 +619,7 @@ final class AIWebSessions: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
         el.focus();
         // Everything goes in as one line: in these chat boxes a line break (typed, or from a
         // fallback when a pasted text is refused) counts as Enter and sends only the question.
-        const flat = t.replace(/[ \t]*\r?\n(\s*\n)+[ \t]*/g, ' ¶ ').replace(/[ \t]*\r?\n[ \t]*/g, ' / ');
+        const flat = t.replace(/[ \\t]*\\r?\\n(\\s*\\n)+[ \\t]*/g, ' ¶ ').replace(/[ \\t]*\\r?\\n[ \\t]*/g, ' / ');
         if (el.tagName === 'TEXTAREA') {
           const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
           setter.call(el, t);
