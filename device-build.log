@@ -1,0 +1,278 @@
+Command line invocation:
+    /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/xcodebuild build -project Obert.xcodeproj -scheme Obert -configuration Release -sdk iphoneos -destination generic/platform=iOS -derivedDataPath build/device MARKETING_VERSION=1.1.57 CURRENT_PROJECT_VERSION=57 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=
+
+Build settings from command line:
+    CODE_SIGN_IDENTITY = 
+    CODE_SIGNING_ALLOWED = NO
+    CODE_SIGNING_REQUIRED = NO
+    CURRENT_PROJECT_VERSION = 57
+    MARKETING_VERSION = 1.1.57
+    SDKROOT = iphoneos18.5
+
+note: Using codesigning identity override: 
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (1 target)
+    Target 'Obert' in project 'Obert' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/actool --print-asset-tag-combinations --output-format xml1 /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Resources/Assets.xcassets
+
+ExecuteExternalTool /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/actool --version --output-format xml1
+
+ExecuteExternalTool /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+Build description signature: 8b81e5146c5a9129bd9ca3346b20b295
+Build description path: /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/XCBuildData/8b81e5146c5a9129bd9ca3346b20b295.xcbuilddata
+ClangStatCache /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/SDKStatCaches.noindex/iphoneos18.5-22F76-a529daf784b3616c7c04a36aeb7f5c05.sdkstatcache
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Obert.xcodeproj
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk -o /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/SDKStatCaches.noindex/iphoneos18.5-22F76-a529daf784b3616c7c04a36aeb7f5c05.sdkstatcache
+
+CreateBuildDirectory /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Obert.xcodeproj
+    builtin-create-build-directory /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products
+
+CreateBuildDirectory /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Obert.xcodeproj
+    builtin-create-build-directory /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex
+
+CreateBuildDirectory /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Obert.xcodeproj
+    builtin-create-build-directory /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos
+
+WriteAuxiliaryFile /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert-d9c65e8951a2fb1f4754be0a7dd5c0eb-VFS-iphoneos/all-product-headers.yaml
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Obert.xcodeproj
+    write-file /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert-d9c65e8951a2fb1f4754be0a7dd5c0eb-VFS-iphoneos/all-product-headers.yaml
+
+CreateBuildDirectory /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/EagerLinkingTBDs/Release-iphoneos
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Obert.xcodeproj
+    builtin-create-build-directory /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/EagerLinkingTBDs/Release-iphoneos
+
+WriteAuxiliaryFile /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert.SwiftFileList (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    write-file /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert.SwiftFileList
+
+WriteAuxiliaryFile /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert_const_extract_protocols.json (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    write-file /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert_const_extract_protocols.json
+
+WriteAuxiliaryFile /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert.SwiftConstValuesFileList (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    write-file /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert.LinkFileList (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    write-file /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert.LinkFileList
+
+WriteAuxiliaryFile /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert-OutputFileMap.json (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    write-file /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert-OutputFileMap.json
+
+WriteAuxiliaryFile /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Obert.hmap (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    write-file /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Obert.hmap
+
+WriteAuxiliaryFile /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Obert.DependencyStaticMetadataFileList (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    write-file /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Obert.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Obert.DependencyMetadataFileList (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    write-file /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Obert.DependencyMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Obert-project-headers.hmap (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    write-file /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Obert-project-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Obert-own-target-headers.hmap (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    write-file /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Obert-own-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Obert-generated-files.hmap (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    write-file /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Obert-generated-files.hmap
+
+WriteAuxiliaryFile /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Obert-all-target-headers.hmap (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    write-file /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Obert-all-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Obert-all-non-framework-target-headers.hmap (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    write-file /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Obert-all-non-framework-target-headers.hmap
+
+MkDir /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    /bin/mkdir -p /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app
+
+MkDir /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/assetcatalog_output/unthinned (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    /bin/mkdir -p /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/assetcatalog_output/unthinned
+
+MkDir /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/assetcatalog_output/thinned (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    /bin/mkdir -p /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/assetcatalog_output/thinned
+
+GenerateAssetSymbols /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Resources/Assets.xcassets (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/actool /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Resources/Assets.xcassets --compile /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app --output-format human-readable-text --notices --warnings --export-dependency-info /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/assetcatalog_dependencies --output-partial-info-plist /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/assetcatalog_generated_info.plist --app-icon AppIcon --accent-color AccentColor --compress-pngs --enable-on-demand-resources YES --development-region en --target-device iphone --target-device ipad --minimum-deployment-target 17.0 --platform iphoneos --bundle-identifier com.joanguisado.obert --generate-swift-asset-symbol-extensions NO --generate-swift-asset-symbols /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/DerivedSources/GeneratedAssetSymbols.swift --generate-objc-asset-symbols /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/DerivedSources/GeneratedAssetSymbols.h --generate-asset-symbol-index /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/DerivedSources/GeneratedAssetSymbols-Index.plist
+/* com.apple.actool.compilation-results */
+/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/DerivedSources/GeneratedAssetSymbols-Index.plist
+/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/DerivedSources/GeneratedAssetSymbols.h
+/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/DerivedSources/GeneratedAssetSymbols.swift
+
+
+CpResource /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app/JS /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Resources/JS (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Resources/JS /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app
+
+CpResource /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app/Blocklists /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Resources/Blocklists (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Resources/Blocklists /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app
+
+CompileAssetCatalogVariant thinned /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Resources/Assets.xcassets (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/actool /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Resources/Assets.xcassets --compile /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/assetcatalog_output/thinned --output-format human-readable-text --notices --warnings --export-dependency-info /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/assetcatalog_dependencies_thinned --output-partial-info-plist /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/assetcatalog_generated_info.plist_thinned --app-icon AppIcon --accent-color AccentColor --compress-pngs --enable-on-demand-resources YES --development-region en --target-device iphone --target-device ipad --minimum-deployment-target 17.0 --platform iphoneos
+/* com.apple.actool.compilation-results */
+/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/assetcatalog_generated_info.plist_thinned
+/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/assetcatalog_output/thinned/AppIcon60x60@2x.png
+/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/assetcatalog_output/thinned/AppIcon76x76@2x~ipad.png
+/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/assetcatalog_output/thinned/Assets.car
+
+
+SwiftDriver Obert normal arm64 com.apple.xcode.tools.swift.compiler (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    builtin-SwiftDriver -- /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name Obert -O -whole-module-optimization -enforce-exclusivity\=checked @/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert.SwiftFileList -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk -target arm64-apple-ios17.0 -g -module-cache-path /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/ModuleCache.noindex -Xfrontend -serialize-debugging-options -swift-version 5 -I /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos -F /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos -c -num-threads 3 -Xcc -ivfsstatcache -Xcc /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/SDKStatCaches.noindex/iphoneos18.5-22F76-a529daf784b3616c7c04a36aeb7f5c05.sdkstatcache -output-file-map /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Obert-generated-files.hmap -Xcc -I/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Obert-own-target-headers.hmap -Xcc -I/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Obert-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Obert-project-headers.hmap -Xcc -I/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/include -Xcc -I/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/DerivedSources -emit-objc-header -emit-objc-header-path /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert-Swift.h -working-directory /Users/runner/work/pwr-browser-ios/pwr-browser-ios -no-emit-module-separately-wmo
+
+SwiftDriver\ Compilation Obert normal arm64 com.apple.xcode.tools.swift.compiler (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    builtin-Swift-Compilation -- /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name Obert -O -whole-module-optimization -enforce-exclusivity\=checked @/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert.SwiftFileList -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk -target arm64-apple-ios17.0 -g -module-cache-path /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/ModuleCache.noindex -Xfrontend -serialize-debugging-options -swift-version 5 -I /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos -F /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos -c -num-threads 3 -Xcc -ivfsstatcache -Xcc /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/SDKStatCaches.noindex/iphoneos18.5-22F76-a529daf784b3616c7c04a36aeb7f5c05.sdkstatcache -output-file-map /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Obert-generated-files.hmap -Xcc -I/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Obert-own-target-headers.hmap -Xcc -I/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Obert-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Obert-project-headers.hmap -Xcc -I/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/include -Xcc -I/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/DerivedSources -emit-objc-header -emit-objc-header-path /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert-Swift.h -working-directory /Users/runner/work/pwr-browser-ios/pwr-browser-ios -no-emit-module-separately-wmo
+
+SwiftCompile normal arm64 Compiling\ AIEngine.swift,\ AIPanel.swift,\ AIProvider.swift,\ AITools.swift,\ AddressEditor.swift,\ AppSettings.swift,\ BookmarkStore.swift,\ BottomBar.swift,\ BrowserTab.swift,\ BrowserView.swift,\ ClipboardWatcher.swift,\ ContentBlocker.swift,\ DownloadManager.swift,\ HistoryStore.swift,\ JSONStore.swift,\ LibraryView.swift,\ ListenBar.swift,\ NetscapeBookmarks.swift,\ ObertApp.swift,\ ObertIntents.swift,\ PasswordManager.swift,\ PaywallBridge.swift,\ PaywallRedirect.swift,\ ReadingListStore.swift,\ ReadingListView.swift,\ SettingsView.swift,\ SpeechPlayer.swift,\ StartPage.swift,\ TabManager.swift,\ TabSwitcher.swift,\ UIHelpers.swift,\ URLInput.swift,\ UpdateChecker.swift,\ GeneratedAssetSymbols.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/AI/AIEngine.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/AI/AIPanel.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/AI/AIProvider.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/AI/AITools.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Views/AddressEditor.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Models/AppSettings.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Models/BookmarkStore.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Views/BottomBar.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Web/BrowserTab.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Views/BrowserView.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Models/ClipboardWatcher.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Web/ContentBlocker.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Web/DownloadManager.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Models/HistoryStore.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Models/JSONStore.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Views/LibraryView.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Views/ListenBar.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Models/NetscapeBookmarks.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/App/ObertApp.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/App/ObertIntents.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Web/PasswordManager.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Web/PaywallBridge.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Web/PaywallRedirect.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Models/ReadingListStore.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Views/ReadingListView.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Views/SettingsView.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Web/SpeechPlayer.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Views/StartPage.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Web/TabManager.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Views/TabSwitcher.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Web/UIHelpers.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Models/URLInput.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Models/UpdateChecker.swift /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'Obert' from project 'Obert')
+CompileSwift normal arm64 (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    
+/Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Web/BrowserTab.swift:478:10: warning: instance method 'webView(_:contextMenuConfigurationFor:completionHandler:)' nearly matches optional requirement 'webView(_:contextMenuConfigurationForElement:completionHandler:)' of protocol 'WKUIDelegate'
+    func webView(_ webView: WKWebView, contextMenuConfigurationFor elementInfo: WKContextMenuElementInfo,
+         ^
+/Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Web/BrowserTab.swift:478:10: note: rename to 'webView(_:contextMenuConfigurationForElement:completionHandler:)' to satisfy this requirement
+    func webView(_ webView: WKWebView, contextMenuConfigurationFor elementInfo: WKContextMenuElementInfo,
+         ^                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+                                       contextMenuConfigurationForElement
+/Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Web/BrowserTab.swift:478:10: note: move 'webView(_:contextMenuConfigurationFor:completionHandler:)' to another extension to silence this warning
+    func webView(_ webView: WKWebView, contextMenuConfigurationFor elementInfo: WKContextMenuElementInfo,
+         ^
+/Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Web/BrowserTab.swift:478:10: note: make 'webView(_:contextMenuConfigurationFor:completionHandler:)' private to silence this warning
+    func webView(_ webView: WKWebView, contextMenuConfigurationFor elementInfo: WKContextMenuElementInfo,
+         ^
+    private 
+WebKit.WKUIDelegate.webView:3:17: note: requirement 'webView(_:contextMenuConfigurationForElement:completionHandler:)' declared here
+  optional func webView(_ webView: WKWebView, contextMenuConfigurationForElement elementInfo: WKContextMenuElementInfo, completionHandler: @escaping @MainActor @Sendable (UIContextMenuConfiguration?) -> Void)}
+                ^
+/Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Models/ClipboardWatcher.swift:21:12: warning: 'detectPatterns(for:completionHandler:)' was deprecated in iOS 15.0
+        pb.detectPatterns(for: [.probableWebURL]) { result in
+           ^
+
+LinkAssetCatalog /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Resources/Assets.xcassets (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    builtin-linkAssetCatalog --thinned /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/assetcatalog_output/thinned --thinned-dependencies /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/assetcatalog_dependencies_thinned --thinned-info-plist-content /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/assetcatalog_generated_info.plist_thinned --unthinned /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/assetcatalog_output/unthinned --unthinned-dependencies /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/assetcatalog_dependencies_unthinned --unthinned-info-plist-content /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/assetcatalog_generated_info.plist_unthinned --output /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app --plist-output /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/assetcatalog_generated_info.plist
+note: Emplaced /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app/Assets.car (in target 'Obert' from project 'Obert')
+note: Emplaced /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app/AppIcon60x60@2x.png (in target 'Obert' from project 'Obert')
+note: Emplaced /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app/AppIcon76x76@2x~ipad.png (in target 'Obert' from project 'Obert')
+
+ProcessInfoPlistFile /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app/Info.plist /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Info.plist (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    builtin-infoPlistUtility /Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Info.plist -producttype com.apple.product-type.application -genpkginfo /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app/PkgInfo -expandbuildsettings -format binary -platform iphoneos -additionalcontentfile /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/assetcatalog_generated_info.plist -requiredArchitecture arm64 -o /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app/Info.plist
+
+SwiftDriverJobDiscovery normal arm64 Compiling AIEngine.swift, AIPanel.swift, AIProvider.swift, AITools.swift, AddressEditor.swift, AppSettings.swift, BookmarkStore.swift, BottomBar.swift, BrowserTab.swift, BrowserView.swift, ClipboardWatcher.swift, ContentBlocker.swift, DownloadManager.swift, HistoryStore.swift, JSONStore.swift, LibraryView.swift, ListenBar.swift, NetscapeBookmarks.swift, ObertApp.swift, ObertIntents.swift, PasswordManager.swift, PaywallBridge.swift, PaywallRedirect.swift, ReadingListStore.swift, ReadingListView.swift, SettingsView.swift, SpeechPlayer.swift, StartPage.swift, TabManager.swift, TabSwitcher.swift, UIHelpers.swift, URLInput.swift, UpdateChecker.swift, GeneratedAssetSymbols.swift (in target 'Obert' from project 'Obert')
+
+SwiftDriver\ Compilation\ Requirements Obert normal arm64 com.apple.xcode.tools.swift.compiler (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name Obert -O -whole-module-optimization -enforce-exclusivity\=checked @/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert.SwiftFileList -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk -target arm64-apple-ios17.0 -g -module-cache-path /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/ModuleCache.noindex -Xfrontend -serialize-debugging-options -swift-version 5 -I /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos -F /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos -c -num-threads 3 -Xcc -ivfsstatcache -Xcc /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/SDKStatCaches.noindex/iphoneos18.5-22F76-a529daf784b3616c7c04a36aeb7f5c05.sdkstatcache -output-file-map /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Obert-generated-files.hmap -Xcc -I/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Obert-own-target-headers.hmap -Xcc -I/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Obert-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Obert-project-headers.hmap -Xcc -I/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/include -Xcc -I/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/DerivedSources -emit-objc-header -emit-objc-header-path /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert-Swift.h -working-directory /Users/runner/work/pwr-browser-ios/pwr-browser-ios -no-emit-module-separately-wmo
+
+SwiftMergeGeneratedHeaders /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/DerivedSources/Obert-Swift.h /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert-Swift.h (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    builtin-swiftHeaderTool -arch arm64 /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert-Swift.h -o /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/DerivedSources/Obert-Swift.h
+
+Copy /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.swiftmodule/arm64-apple-ios.swiftmodule /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert.swiftmodule (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert.swiftmodule /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.swiftmodule/arm64-apple-ios.swiftmodule
+
+Copy /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.swiftmodule/arm64-apple-ios.swiftdoc /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert.swiftdoc (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert.swiftdoc /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.swiftmodule/arm64-apple-ios.swiftdoc
+
+Copy /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.swiftmodule/arm64-apple-ios.abi.json /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert.abi.json (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert.abi.json /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.swiftmodule/arm64-apple-ios.abi.json
+
+Copy /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.swiftmodule/Project/arm64-apple-ios.swiftsourceinfo /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert.swiftsourceinfo (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert.swiftsourceinfo /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.swiftmodule/Project/arm64-apple-ios.swiftsourceinfo
+
+Ld /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app/Obert normal (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios17.0 -isysroot /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk -Os -L/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/EagerLinkingTBDs/Release-iphoneos -L/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos -F/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/EagerLinkingTBDs/Release-iphoneos -F/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos -filelist /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert.LinkFileList -Xlinker -rpath -Xlinker @executable_path/Frameworks -dead_strip -Xlinker -object_path_lto -Xlinker /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert_lto.o -Xlinker -dependency_info -Xlinker /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert.swiftmodule -o /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app/Obert
+
+CopySwiftLibs /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app/Obert --scan-folder /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app/Frameworks --scan-folder /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app/PlugIns --scan-folder /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app/SystemExtensions --scan-folder /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app/Extensions --platform iphoneos --toolchain /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+Ignoring --strip-bitcode because --sign was not passed
+
+ExtractAppIntentsMetadata (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --module-name Obert --sdk-root /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk --xcode-version 16F6 --platform-family iOS --deployment-target 17.0 --bundle-identifier com.joanguisado.obert --output /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app --target-triple arm64-apple-ios17.0 --binary-file /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app/Obert --dependency-file /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert_dependency_info.dat --stringsdata-file /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert.SwiftFileList --metadata-file-list /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Obert.DependencyMetadataFileList --static-metadata-file-list /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Obert.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Objects-normal/arm64/Obert.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
+2026-12-04 13:21:07.645 appintentsmetadataprocessor[7236:27816] Starting appintentsmetadataprocessor export
+2026-12-04 13:21:07.793 appintentsmetadataprocessor[7236:27816] Writing Metadata.appintents
+2026-12-04 13:21:07.793 appintentsmetadataprocessor[7236:27816] Metadata root: /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app/Metadata.appintents
+
+GenerateDSYMFile /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app.dSYM /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app/Obert (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/dsymutil /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app/Obert -o /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app.dSYM
+
+AppIntentsSSUTraining (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app/Info.plist --temp-dir-path /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/ssu --bundle-id com.joanguisado.obert --product-path /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app --extracted-metadata-path /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app/Metadata.appintents --metadata-file-list /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/Obert.DependencyMetadataFileList --archive-ssu-assets
+2026-12-04 13:21:07.861 appintentsnltrainingprocessor[7272:27914] Parsing options for appintentsnltrainingprocessor
+2026-12-04 13:21:07.863 appintentsnltrainingprocessor[7272:27914] Starting AppIntents SSU YAML Generation
+2026-12-04 13:21:07.883 appintentsnltrainingprocessor[7272:27914] Training 'Open a link in ${+applicationName}|Open in ${+applicationName}' for en
+2026-12-04 13:21:07.883 appintentsnltrainingprocessor[7272:27914] Training Negative Phrases '' for en
+2026-12-04 13:21:07.883 appintentsnltrainingprocessor[7272:27914] Application name 'Obert' for en
+2026-12-04 13:21:07.898 appintentsnltrainingprocessor[7272:27914] Generated AppIntents SSU YAML files in file:///Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Intermediates.noindex/Obert.build/Release-iphoneos/Obert.build/ssu/
+2026-12-04 13:21:07.899 appintentsnltrainingprocessor[7272:27914] Copied AppIntents SSU YAML files to file:///Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app/Metadata.appintents/
+Archiving all locales.
+[------------------------------------------------------------] 0% archiving en[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢] 100% archived en[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢] 100% archived 1 locales/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app/Metadata.appintents/nlu
+/Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app/Metadata.appintents/nlu/7f16e20d3fb9cb210e49ceef3087264d.version
+
+
+RegisterExecutionPolicyException /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    builtin-RegisterExecutionPolicyException /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app
+
+Validate /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    builtin-validationUtility /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app -infoplist-subpath Info.plist
+
+Touch /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app (in target 'Obert' from project 'Obert')
+    cd /Users/runner/work/pwr-browser-ios/pwr-browser-ios
+    /usr/bin/touch -c /Users/runner/work/pwr-browser-ios/pwr-browser-ios/build/device/Build/Products/Release-iphoneos/Obert.app
+
+note: Disabling previews because SWIFT_VERSION is set and SWIFT_OPTIMIZATION_LEVEL=-O, expected -Onone (in target 'Obert' from project 'Obert')
+** BUILD SUCCEEDED **
+

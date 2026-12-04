@@ -1,0 +1,65 @@
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:C63527D5-E40A-4625-BBF1-1DD8637CF522, OS:26.2, name:iPhone 16 Pro }
+{ platform:iOS Simulator, arch:x86_64, id:C63527D5-E40A-4625-BBF1-1DD8637CF522, OS:26.2, name:iPhone 16 Pro }
+/Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Web/BrowserTab.swift:478:10: warning: instance method 'webView(_:contextMenuConfigurationFor:completionHandler:)' nearly matches optional requirement 'webView(_:contextMenuConfigurationForElement:completionHandler:)' of protocol 'WKUIDelegate'
+    func webView(_ webView: WKWebView, contextMenuConfigurationFor elementInfo: WKContextMenuElementInfo,
+         ^
+/Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Web/BrowserTab.swift:478:10: note: rename to 'webView(_:contextMenuConfigurationForElement:completionHandler:)' to satisfy this requirement
+    func webView(_ webView: WKWebView, contextMenuConfigurationFor elementInfo: WKContextMenuElementInfo,
+         ^                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+                                       contextMenuConfigurationForElement
+/Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Web/BrowserTab.swift:478:10: note: move 'webView(_:contextMenuConfigurationFor:completionHandler:)' to another extension to silence this warning
+    func webView(_ webView: WKWebView, contextMenuConfigurationFor elementInfo: WKContextMenuElementInfo,
+         ^
+/Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Web/BrowserTab.swift:478:10: note: make 'webView(_:contextMenuConfigurationFor:completionHandler:)' private to silence this warning
+    func webView(_ webView: WKWebView, contextMenuConfigurationFor elementInfo: WKContextMenuElementInfo,
+         ^
+    private 
+WebKit.WKUIDelegate.webView:3:17: note: requirement 'webView(_:contextMenuConfigurationForElement:completionHandler:)' declared here
+  optional func webView(_ webView: WKWebView, contextMenuConfigurationForElement elementInfo: WKContextMenuElementInfo, completionHandler: @escaping @MainActor @Sendable (UIContextMenuConfiguration?) -> Void)}
+                ^
+/Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Web/BrowserTab.swift:478:10: warning: instance method 'webView(_:contextMenuConfigurationFor:completionHandler:)' nearly matches optional requirement 'webView(_:contextMenuConfigurationForElement:completionHandler:)' of protocol 'WKUIDelegate'
+    func webView(_ webView: WKWebView, contextMenuConfigurationFor elementInfo: WKContextMenuElementInfo,
+         ^
+/Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Web/BrowserTab.swift:478:10: note: rename to 'webView(_:contextMenuConfigurationForElement:completionHandler:)' to satisfy this requirement
+    func webView(_ webView: WKWebView, contextMenuConfigurationFor elementInfo: WKContextMenuElementInfo,
+         ^                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+                                       contextMenuConfigurationForElement
+/Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Web/BrowserTab.swift:478:10: note: move 'webView(_:contextMenuConfigurationFor:completionHandler:)' to another extension to silence this warning
+    func webView(_ webView: WKWebView, contextMenuConfigurationFor elementInfo: WKContextMenuElementInfo,
+         ^
+/Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Web/BrowserTab.swift:478:10: note: make 'webView(_:contextMenuConfigurationFor:completionHandler:)' private to silence this warning
+    func webView(_ webView: WKWebView, contextMenuConfigurationFor elementInfo: WKContextMenuElementInfo,
+         ^
+    private 
+WebKit.WKUIDelegate.webView:3:17: note: requirement 'webView(_:contextMenuConfigurationForElement:completionHandler:)' declared here
+  optional func webView(_ webView: WKWebView, contextMenuConfigurationForElement elementInfo: WKContextMenuElementInfo, completionHandler: @escaping @MainActor @Sendable (UIContextMenuConfiguration?) -> Void)}
+                ^
+/Users/runner/work/pwr-browser-ios/pwr-browser-ios/Browser/Models/ClipboardWatcher.swift:21:12: warning: 'detectPatterns(for:completionHandler:)' was deprecated in iOS 15.0
+        pb.detectPatterns(for: [.probableWebURL]) { result in
+           ^
+Monitoring boot status for iPhone 16 Pro (C63527D5-E40A-4625-BBF1-1DD8637CF522).
+Device already booted, nothing to do.
+
+captured 01-start-page
+captured 02-website
+captured 03-paywall-data-reader
+captured 04-paywall-overlay
+captured 05-address-suggestions
+captured 06-tab-switcher
+captured 07-settings
+captured 08-bookmarks
+captured 10-listen-to-page
+captured 11-reading-list
+captured 12-ai-assistant
+captured 13-ai-claude-account
+captured 14-ai-chatgpt-account
+captured 09-dark-website
+--- mock server log
+NEWS /jsonld cookie=no views=0 mode=navigate
+NEWS /jsonld cookie=no views=0 mode=None
+NEWS /soft cookie=no views=0 mode=navigate
+NEWS /soft cookie=no views=0 mode=None
+NEWS /soft cookie=no views=0 mode=navigate
+NEWS /soft cookie=no views=0 mode=None
+Tools/screenshots.sh: line 48:  8424 Terminated: 15          python3 Tools/mock_paywall_server.py > mock-server.log 2>&1

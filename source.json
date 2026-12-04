@@ -1,0 +1,43 @@
+{
+  "name": "Obert",
+  "identifier": "com.joanguisado.obert.source",
+  "subtitle": "Builds of Obert from GitHub",
+  "sourceURL": "https://github.com/joangui/pwr-browser-ios/releases/download/latest/source.json",
+  "iconURL": "https://raw.githubusercontent.com/joangui/pwr-browser-ios/main/Browser/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png",
+  "tintColor": "#FF922B",
+  "website": "https://github.com/joangui/pwr-browser-ios",
+  "apps": [
+    {
+      "name": "Obert",
+      "bundleIdentifier": "com.joanguisado.obert",
+      "developerName": "Joan Guisado",
+      "subtitle": "The open web, without walls.",
+      "localizedDescription": "A private browser that reads past paywalls, blocks ads, trackers and pop-ups, keeps a Reading List for offline reading and can read articles aloud.",
+      "iconURL": "https://raw.githubusercontent.com/joangui/pwr-browser-ios/main/Browser/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png",
+      "tintColor": "#FF922B",
+      "category": "utilities",
+      "screenshots": [],
+      "versions": [
+        {
+          "version": "1.1.57",
+          "buildVersion": "57",
+          "date": "2026-12-04T13:21:09Z",
+          "localizedDescription": "Put away 'accept tracking or pay' consent walls (Contentpass) (#22)",
+          "downloadURL": "https://github.com/joangui/pwr-browser-ios/releases/download/latest/Obert.ipa",
+          "size": 3521185,
+          "minOSVersion": "17.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {}
+      },
+      "version": "1.1.57",
+      "versionDate": "2026-12-04T13:21:09Z",
+      "versionDescription": "Put away 'accept tracking or pay' consent walls (Contentpass) (#22)",
+      "downloadURL": "https://github.com/joangui/pwr-browser-ios/releases/download/latest/Obert.ipa",
+      "size": 3521185
+    }
+  ],
+  "news": []
+}
