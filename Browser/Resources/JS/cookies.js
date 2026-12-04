@@ -88,9 +88,11 @@
 
   const handled = new WeakSet();
   // Lightboxes and galleries the reader opens look like pop-ups: leave alone what follows a tap.
+  // Only real taps count (scrolling also touches the screen, and offers like to pop up on scroll);
+  // Obert's own clicks are not "trusted" events, so they don't count either.
   let lastTouch = 0;
-  for (const ev of ['touchstart', 'pointerdown', 'keydown']) {
-    document.addEventListener(ev, () => { lastTouch = Date.now(); }, { capture: true, passive: true });
+  for (const ev of ['click', 'keydown']) {
+    document.addEventListener(ev, e => { if (e.isTrusted) lastTouch = Date.now(); }, { capture: true, passive: true });
   }
   const PROMO_LINK = 'a[href*="suscri" i], a[href*="subscri" i], a[href*="abonn" i], a[href*="abbona" i], a[href*="oferta" i], a[href*="premium" i], a[href*="/offer" i]';
   const covers = (el, share) => { const r = el.getBoundingClientRect(); return r.width * r.height >= share * innerWidth * innerHeight; };
@@ -238,6 +240,59 @@
     }
   }
 
+  const CLOSEISH = /(^|[-_ ])(close|cerrar|tancar|dismiss|cross)([-_ ]|$)|btn-?x\b|closer/i;
+  function closeControl(box) {
+    const scope = box.parentElement && box.parentElement !== document.body ? box.parentElement : box;
+    const cands = query(scope, CLICKABLE + ', [class*="close" i], [id*="close" i], [aria-label], div, span, i, svg');
+    return cands.find(e => {
+      if (!visible(e) || navigates(e) || handled.has(e)) return false;
+      const r = e.getBoundingClientRect();
+      if (r.width > 140 || r.height > 140) return false;
+      const label = dismissLabel(e), raw = (e.textContent || '').trim();
+      return DISMISS.test(label) || /^[x×✕✖╳]$/i.test(raw) ||
+        CLOSEISH.test((e.getAttribute('class') || '') + ' ' + (e.id || '') + ' ' + (e.getAttribute('aria-label') || ''));
+    });
+  }
+
+  // Full-screen offers and ads that are a picture or an ad frame: no text to read, often an "X"
+  // that isn't a button. Recognised by size and position, unless the reader just opened it.
+  function handleInterstitials() {
+    if (Date.now() - lastTouch < 3000) return;
+    for (const media of query(document, 'iframe, img, picture, video')) {
+      if (!visible(media) || !covers(media, 0.2)) continue;
+      const box = overlayAncestor(media);
+      if (!box || handled.has(box) || !visible(box) || !covers(box, 0.3)) continue;
+      if ((box.textContent || '').trim().length > 200 || box.querySelector('article, main, h1')) continue;
+      if (media.tagName === 'VIDEO' && !media.muted) continue;     // a video the reader is watching
+      handled.add(box);
+      const x = closeControl(box);
+      if (x) { handled.add(x); x.click(); }
+      done('interstitial');
+      setTimeout(() => { if (visible(box)) hide(box); hideBackdrops(); }, x ? 700 : 0);
+    }
+  }
+
+  // An offer inside an ad frame tells the page around it, which hides the frame's pop-up.
+  function frameIsOffer() {
+    const links = query(document, PROMO_LINK);
+    if (!links.length) return false;
+    const big = links.some(a => covers(a, 0.25) || a.querySelector('img'));
+    return big || PROMO.test((document.body && document.body.innerText) || '');
+  }
+  if (!inFrame) {
+    window.addEventListener('message', e => {
+      if (!e.data || e.data.obertPromoFrame !== true || !nags) return;
+      const frame = query(document, 'iframe').find(f => f.contentWindow === e.source);
+      const box = frame && overlayAncestor(frame);
+      if (!box || handled.has(box) || !covers(box, 0.2)) return;
+      handled.add(box);
+      const x = closeControl(box);
+      if (x) { handled.add(x); x.click(); }
+      done('offer-frame');
+      setTimeout(() => { if (visible(box)) hide(box); hideBackdrops(); }, x ? 700 : 0);
+    });
+  }
+
   function isWall(el) {
     let sels = globalThis.PWR && PWR.WALL_SELECTORS;
     if (!sels) return false;
@@ -303,10 +358,12 @@
 
   function pass() {
     try {
-      if (inFrame) handleFrame();
-      else {
+      if (inFrame) {
+        handleFrame();
+        if (nags && frameIsOffer()) { try { window.parent.postMessage({ obertPromoFrame: true }, '*'); } catch { /* ignore */ } }
+      } else {
         if (enabled) { handleKnown(); handleGeneric(); }
-        if (nags) { handleNags(); handlePromos(); }
+        if (nags) { handleNags(); handleInterstitials(); handlePromos(); }
       }
     } catch { /* never break the page */ }
   }
@@ -342,5 +399,5 @@
     start();
   }
 
-  globalThis.__obertCookieTest = { REJECT, DISMISS, PROMO, CTA, OFFER, GATE, norm, labelOf, promoBox };
+  globalThis.__obertCookieTest = { REJECT, DISMISS, PROMO, CTA, OFFER, GATE, norm, labelOf, promoBox, tapped: () => { lastTouch = Date.now(); } };
 })();
