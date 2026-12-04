@@ -61,6 +61,16 @@ enum PasswordManager {
         let request = NSExtensionItem()
         request.attachments = [provider]
         let sheet = UIActivityViewController(activityItems: [request], applicationActivities: nil)
+        // Only password managers understand this request: keep Apple's own share options out of the way
+        // (other apps' options and the contact row are iOS's to show, they can't be removed).
+        sheet.excludedActivityTypes = [.airDrop, .message, .mail, .copyToPasteboard, .print, .addToReadingList,
+                                       .assignToContact, .saveToCameraRoll, .postToFacebook, .postToTwitter,
+                                       .postToWeibo, .postToTencentWeibo, .postToVimeo, .postToFlickr, .openInIBooks,
+                                       .markupAsPDF, .sharePlay, .collaborationInviteWithLink, .collaborationCopyLink]
+            + ["com.apple.mobilenotes.SharingExtension", "com.apple.reminders.sharingextension",
+               "com.apple.reminders.RemindersEditorExtension", "com.apple.freeform.sharingextension",
+               "com.apple.journal.JournalShareExtension", "com.apple.mobilesafari.ShareExtension",
+               "com.apple.Health.HealthShareExtension"].map { UIActivity.ActivityType($0) }
         sheet.completionWithItemsHandler = { _, completed, items, _ in
             guard completed, let answer = (items?.first as? NSExtensionItem)?.attachments?.first else { return }
             let plist = UTType.propertyList.identifier
@@ -78,7 +88,10 @@ enum PasswordManager {
             pop.sourceView = window
             pop.sourceRect = CGRect(x: window.bounds.midX, y: window.bounds.maxY - 120, width: 1, height: 1)
         }
-        _ = UIApplication.present(sheet)
+        if UIApplication.present(sheet), !UserDefaults.standard.bool(forKey: "pmSheetHintShown") {
+            UserDefaults.standard.set(true, forKey: "pmSheetHintShown")
+            TabManager.shared.flash("Tap “Autofill with Bitwarden” · tip: Edit Actions › ⊕ puts it on top", systemImage: "key.fill")
+        }
     }
 
     /// iOS Settings › AutoFill & Passwords, where Bitwarden is switched on as an AutoFill provider.
