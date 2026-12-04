@@ -272,6 +272,45 @@
     }
   }
 
+  // "Accept tracking or pay" walls (Contentpass, "pur" subscriptions…): there is no free "no",
+  // so the wall is put away without answering and the page gets its scrolling back.
+  const CONSENT_PAY = /contentpass|pur[- ]?abo|(continue|continuar|seguir|continua) (with|con|amb) (ads|anuncios|publicidad|publicitat)|(ad-?free|sin (anuncios|publicidad)|sense publicitat|werbefrei).{0,120}(month|mes|monat)|(accept|acepta|accepta).{0,60}(or|o) (subscribe|suscr|subscri)/i;
+  function textOf(el) {
+    let t = el.innerText || el.textContent || '';
+    if (el.shadowRoot) t += ' ' + (el.shadowRoot.textContent || '');
+    return t;
+  }
+  function unblur() {
+    for (const el of [document.documentElement, document.body, ...(document.body ? document.body.children : [])]) {
+      if (el && /blur/.test(getComputedStyle(el).filter || '')) el.style.setProperty('filter', 'none', 'important');
+    }
+  }
+  function putAwayWall(box) {
+    handled.add(box);
+    box.style.setProperty('display', 'none', 'important');
+    hideBackdrops();
+    unblur();
+    for (const c of ['sp-message-open', 'cp-open', 'contentpass-open', 'didomi-popup-open', 'no-scroll', 'noscroll', 'overflow-hidden']) {
+      document.documentElement.classList.remove(c);
+      document.body && document.body.classList.remove(c);
+    }
+    unlockScroll();
+    done('consent-wall');
+  }
+  function handleConsentWalls() {
+    const cands = query(document, 'body > *, body > * > *, [id*="contentpass" i], [class*="contentpass" i], [id^="sp_message_container"]');
+    for (const el of cands) {
+      if (handled.has(el) || !visible(el)) continue;
+      const pos = getComputedStyle(el).position;
+      if (pos !== 'fixed' && pos !== 'absolute' && !el.shadowRoot && !el.matches('[id^="sp_message_container"], [id*="contentpass" i], [class*="contentpass" i]')) continue;
+      if (!covers(el, 0.5)) continue;
+      const text = textOf(el);
+      if (text.length > 6000 || !CONSENT_PAY.test(text)) continue;
+      if (el.querySelector('article, main') || el.matches('article, main')) continue;
+      putAwayWall(el);
+    }
+  }
+
   // An offer inside an ad frame tells the page around it, which hides the frame's pop-up.
   function frameIsOffer() {
     const links = query(document, PROMO_LINK);
@@ -281,6 +320,11 @@
   }
   if (!inFrame) {
     window.addEventListener('message', e => {
+      if (e.data && e.data.obertConsentWall === true && enabled) {
+        const frame = query(document, 'iframe').find(f => f.contentWindow === e.source);
+        if (frame && !handled.has(frame)) putAwayWall(overlayAncestor(frame) || frame);
+        return;
+      }
       if (!e.data || e.data.obertPromoFrame !== true || !nags) return;
       const frame = query(document, 'iframe').find(f => f.contentWindow === e.source);
       const box = frame && overlayAncestor(frame);
@@ -361,8 +405,11 @@
       if (inFrame) {
         handleFrame();
         if (nags && frameIsOffer()) { try { window.parent.postMessage({ obertPromoFrame: true }, '*'); } catch { /* ignore */ } }
+        if (enabled && document.body && CONSENT_PAY.test(document.body.innerText || '') && covers(document.documentElement, 0.5)) {
+          try { window.parent.postMessage({ obertConsentWall: true }, '*'); } catch { /* ignore */ }
+        }
       } else {
-        if (enabled) { handleKnown(); handleGeneric(); }
+        if (enabled) { handleKnown(); handleGeneric(); handleConsentWalls(); }
         if (nags) { handleNags(); handleInterstitials(); handlePromos(); }
       }
     } catch { /* never break the page */ }
