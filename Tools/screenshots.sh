@@ -40,6 +40,8 @@ shot 11-reading-list          8 -demoReadingList -showReadingList
 shot 12-ai-assistant         10 -openURL "https://en.wikipedia.org/wiki/Barcelona" -showAI
 shot 13-ai-claude-account    30 -openURL "https://en.wikipedia.org/wiki/Barcelona" -aiAccount claude -showAI
 shot 14-ai-chatgpt-account   30 -openURL "https://en.wikipedia.org/wiki/Barcelona" -aiAccount chatgpt -showAI
+shot 15-discover              14 -demoDiscover
+shot 16-discover-settings      7 -demoDiscover -showDiscoverSettings
 xcrun simctl ui "$UDID" appearance dark
 shot 09-dark-website         14 -openURL "https://www.bbc.com/news"
 xcrun simctl ui "$UDID" appearance light

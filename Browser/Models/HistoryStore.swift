@@ -39,7 +39,7 @@ final class HistoryStore: ObservableObject {
     }
 
     func remove(_ ids: Set<UUID>) { entries.removeAll { ids.contains($0.id) }; scheduleSave() }
-    func clear(since date: Date = .distantPast) { entries.removeAll { $0.date >= date }; scheduleSave() }
+    func clear(since date: Date = .distantPast) { entries.removeAll { $0.date >= date }; scheduleSave(); DiscoverStore.shared.historyCleared() }
 
     func search(_ q: String, limit: Int = 50) -> [HistoryEntry] {
         let q = q.lowercased()

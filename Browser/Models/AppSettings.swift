@@ -184,6 +184,11 @@ final class AppSettings: ObservableObject {
     @Published var showPasswordButton: Bool { didSet { d.set(showPasswordButton, forKey: "showPasswordButton") } }
     @Published var addressBar: AddressBarPosition { didSet { d.set(addressBar.rawValue, forKey: "addressBar") } }
 
+    // Discover feed on the start page (off until the user turns it on)
+    @Published var discoverEnabled: Bool { didSet { d.set(discoverEnabled, forKey: "discoverEnabled") } }
+    @Published var discoverOfferDismissed: Bool { didSet { d.set(discoverOfferDismissed, forKey: "discoverOfferDismissed") } }
+    @Published var discoverLanguages: [DiscoverLanguage] { didSet { d.set(discoverLanguages.map(\.rawValue), forKey: "discoverLanguages") } }
+
     /// The homepage as a URL, if one is set.
     var homepageURL: URL? {
         let t = homepage.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -224,6 +229,10 @@ final class AppSettings: ObservableObject {
         mediaAccess = MediaAccess(rawValue: d.string(forKey: "mediaAccess") ?? "") ?? .ask
         showPasswordButton = d.object(forKey: "showPasswordButton") as? Bool ?? true
         addressBar = AddressBarPosition(rawValue: d.string(forKey: "addressBar") ?? "") ?? .bottom
+        discoverEnabled = d.bool(forKey: "discoverEnabled")
+        discoverOfferDismissed = d.bool(forKey: "discoverOfferDismissed")
+        let feedLanguages = (d.stringArray(forKey: "discoverLanguages") ?? []).compactMap(DiscoverLanguage.init(rawValue:))
+        discoverLanguages = feedLanguages.isEmpty ? DiscoverLanguage.preferred() : feedLanguages
     }
 
     var readerPrefs: [String: Any] {

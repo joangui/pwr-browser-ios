@@ -17,6 +17,7 @@ struct SettingsView: View {
             Form {
                 Section {
                     NavigationLink { AISettingsView() } label: { Label("AI Assistant", systemImage: "sparkles") }
+                    NavigationLink { DiscoverSettingsView() } label: { Label("Discover", systemImage: "sparkles.rectangle.stack") }
                     NavigationLink { OpenLinksHelpView() } label: { Label("Open Links from Other Apps", systemImage: "link") }
                 }
 

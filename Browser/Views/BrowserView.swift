@@ -2,7 +2,7 @@ import SwiftUI
 import WebKit
 
 enum BrowserSheet: String, Identifiable {
-    case bookmarks, readingList, history, downloads, settings, addBookmark, ai
+    case bookmarks, readingList, history, downloads, settings, addBookmark, ai, discover
     var id: String { rawValue }
 }
 
@@ -58,6 +58,11 @@ struct BrowserView: View {
             case .addBookmark: AddBookmarkView(title: tabs.selected?.title ?? "", url: tabs.selected?.url)
             case .ai:
                 AIPanel()
+            case .discover:
+                NavigationStack {
+                    DiscoverSettingsView()
+                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { sheet = nil } } }
+                }
             }
         }
         .overlay(alignment: .top) {
@@ -127,6 +132,11 @@ struct BrowserView: View {
                         ("https://en.wikipedia.org/wiki/Catalan_language", "Catalan language")]
             for (u, t) in demo.reversed() { if let url = URL(string: u) { ReadingListStore.shared.add(url: url, title: t) } }
         }
+        if args.contains("-demoDiscover") {
+            DiscoverStore.shared.follow("Barcelona")
+            settings.discoverEnabled = true
+        }
+        if args.contains("-showDiscoverSettings") { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { sheet = .discover } }
         if args.contains("-showReadingList") { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { sheet = .readingList } }
         if args.contains("-listen") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 8) { tabs.selected?.listen() }

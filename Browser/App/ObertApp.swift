@@ -11,6 +11,7 @@ struct ObertApp: App {
     @StateObject private var speech = SpeechPlayer.shared
     @StateObject private var updates = UpdateChecker.shared
     @StateObject private var clipboard = ClipboardWatcher.shared
+    @StateObject private var discover = DiscoverStore.shared
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
@@ -25,6 +26,7 @@ struct ObertApp: App {
                 .environmentObject(speech)
                 .environmentObject(updates)
                 .environmentObject(clipboard)
+                .environmentObject(discover)
                 .onOpenURL { url in tabs.handleIncoming(url) }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { updates.checkIfNeeded(); clipboard.check() }

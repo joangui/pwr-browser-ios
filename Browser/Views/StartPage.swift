@@ -34,6 +34,7 @@ struct StartPage: View {
     @EnvironmentObject var readingList: ReadingListStore
     @EnvironmentObject var updates: UpdateChecker
     @EnvironmentObject var clipboard: ClipboardWatcher
+    @EnvironmentObject var discover: DiscoverStore
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 4)
 
     var body: some View {
@@ -120,10 +121,13 @@ struct StartPage: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
                 }
+
+                if !tab.isPrivate { DiscoverSection(tab: tab) }
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 30)
         }
+        .refreshable { if !tab.isPrivate { await discover.refresh() } }
         .background(Color(.systemBackground))
     }
 
