@@ -135,6 +135,7 @@ struct BrowserView: View {
         if args.contains("-demoDiscover") {
             DiscoverStore.shared.follow("Barcelona")
             settings.discoverEnabled = true
+            tabs.openTab()
         }
         if args.contains("-showDiscoverSettings") { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { sheet = .discover } }
         if args.contains("-showReadingList") { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { sheet = .readingList } }

@@ -38,6 +38,7 @@ struct StartPage: View {
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 4)
 
     var body: some View {
+        ScrollViewReader { scroll in
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 HStack(spacing: 10) {
@@ -122,13 +123,20 @@ struct StartPage: View {
                     .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
                 }
 
-                if !tab.isPrivate { DiscoverSection(tab: tab) }
+                if !tab.isPrivate { DiscoverSection(tab: tab).id("discover") }
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 30)
         }
         .refreshable { if !tab.isPrivate { await discover.refresh() } }
         .background(Color(.systemBackground))
+        .task {
+            // For the automated screenshots
+            guard ProcessInfo.processInfo.arguments.contains("-scrollToDiscover") else { return }
+            try? await Task.sleep(for: .seconds(12))
+            scroll.scrollTo("discover", anchor: .top)
+        }
+        }
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
