@@ -367,7 +367,7 @@ enum DiscoverEngine {
         guard let u = URL(string: s, relativeTo: URL(string: "https://www.bing.com")),
               var c = URLComponents(url: u.absoluteURL, resolvingAgainstBaseURL: false) else { return nil }
         c.scheme = "https"
-        if c.host == "www.bing.com" { c.queryItems = (c.queryItems ?? []) + [("w", "720"), ("h", "405"), ("c", "14")].map { URLQueryItem(name: $0.0, value: $0.1) } }
+        // Ask for no particular size: Bing would pad smaller pictures with white. The card crops instead.
         return c.url
     }
 

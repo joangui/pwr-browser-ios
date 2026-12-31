@@ -76,7 +76,7 @@ final class DiscoverTests: XCTestCase {
         XCTAssertEqual(first.url.absoluteString, "https://okdiario.com/derbi-1.html?a=1")
         XCTAssertEqual(first.title, "L'Espanyol & el derbi")
         XCTAssertEqual(first.source, "Okdiario")
-        XCTAssertEqual(first.image?.absoluteString, "https://www.bing.com/th?id=ONUT.abc&pid=News&w=720&h=405&c=14")
+        XCTAssertEqual(first.image?.absoluteString, "https://www.bing.com/th?id=ONUT.abc&pid=News")
         XCTAssertEqual(first.date, Date(timeIntervalSince1970: 1_798_543_140))
         XCTAssertEqual(items[1].source, "goal.com")
         XCTAssertEqual(items[1].image?.host, "www.bing.com")
